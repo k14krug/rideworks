@@ -227,6 +227,14 @@ were used.
 
 ## Limitations and unverified checks
 
+**Initial Windows proof-of-concept (Owner, 2026-12-29):** the launcher remained
+open, but no RideWorks overlay was visible and Ctrl+Alt+H appeared to have no
+effect. The console reported `unsupported: not Windows`; a simulated delayed
+registration reproduces that message even when registration later succeeds,
+because status is read before the listener finishes registering. The screenshot
+does not establish the cause of the missing overlay or the registration outcome.
+Windows acceptance and Analyst review remain open.
+
 Verified here: layout/telemetry/render/HUD-widget behaviour on Linux, and the
 Settings panel in Chromium. **Not verified (no Windows, Sauce or Zwift on this
 host) — for Ken to check on the rider PC:**

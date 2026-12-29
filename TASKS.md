@@ -15,6 +15,16 @@ Only one implementation/research task should normally be `in_progress`.
 
 ## Planned work
 
+### LIVE-01 — RideWorks Live customizable Zwift HUD
+
+**Status:** pending.
+
+**Scope:** Native Windows bottom-edge HUD using Sauce local telemetry; configurable saved layouts via RideWorks Settings export; local offline layout; no historical recording or production changes.
+
+**Execution:** [JIT](docs/tasks/LIVE-01.md); `/TASK LIVE-01` only. HARD Analyst technical review then HARD Owner Windows ride/Dev acceptance.
+
+---
+
 ### HOME-UI-08 — Check for new Strava rides and sync from Home
 
 **Status:** done — Analyst and Owner gates cleared; PR #68 merged as `4587ff2`. No production deployment authorized.

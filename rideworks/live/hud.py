@@ -6,10 +6,8 @@ and a :class:`~rideworks.live.telemetry.SauceClient`, and redraws from a
 availability logic lives in pure modules, so this file only binds that logic to
 widgets and to the guarded Windows helpers.
 
-The window is hideable and movable even when click-through works. A visible grip
-lets the Owner drag the strip and reveals a ``view/fullscreen`` style hint, but
-those controls deliberately sit inside the strip: they are unreachable while
-click-through is active, which is intended for normal riding and is documented.
+On Windows a color-keyed text window sits over a translucent background.
+Both windows pass input through to the application below.
 """
 
 import tkinter as tk
@@ -41,6 +39,12 @@ class HudApp:
         self._client_factory = client_factory
         self._own_root = root is None
         self.root = root or tk.Tk()
+        self.root.withdraw()
+        self.backdrop = None
+        if win32.IS_WINDOWS:
+            self.backdrop = tk.Toplevel(self.root)
+            self.backdrop.withdraw()
+            self.backdrop.overrideredirect(True)
         self.root.title('RideWorks Live')
         self.root.overrideredirect(True)
         self.root.configure(bg=self.layout['style']['background'])
@@ -50,15 +54,15 @@ class HudApp:
         self._built = False
         self._visible = show
         self._click_through = 'unsupported: not applied'
-        self._hotkey_status = 'unsupported: not Windows'
+        self._hotkey_status = 'disabled'
         self._hotkey = None
         self._build()
         self.apply_layout(layout)
-        self._place()
+        self._render(self.engine.snapshot()[0])
+        if self.backdrop:
+            win32.release_initial_focus(self.backdrop, self.root)
         if show:
-            self.root.deiconify()
-        else:
-            self.root.withdraw()
+            self._show()
         self.root.protocol('WM_DELETE_WINDOW', self.quit)
         self._bind_keys()
 
@@ -69,13 +73,15 @@ class HudApp:
         self.frame.pack(fill='both', expand=True)
         self.banner = tk.Label(self.frame, text='', anchor='w', bg=bg,
                                fg=self.layout['style']['text_color'],
-                               font=('Segoe UI', max(9, self.layout['style']['font_size'] // 3)))
+                               font=('Segoe UI', -max(9, self.layout['style']['font_size'] // 3)))
         self.cells_frame = tk.Frame(self.frame, bg=bg)
         self.cells_frame.pack(fill='both', expand=True)
         self._built = True
 
     def _place(self):
         bounds = win32.monitor_bounds(self.layout['monitor'])
+        if bounds is None and win32.IS_WINDOWS:
+            raise RuntimeError('Unable to determine a safe Windows work area.')
         if bounds is None:
             screen_w = self.root.winfo_screenwidth()
             screen_h = self.root.winfo_screenheight()
@@ -84,12 +90,29 @@ class HudApp:
             left, top, right, bottom = bounds
         width = max(200, right - left)
         height = self.layout['height']
-        self.root.geometry(f'{width}x{height}+{left}+{bottom - height}')
-        try:
-            self.root.attributes('-topmost', True)
-        except tk.TclError:
-            pass
-        self._click_through = win32.make_click_through(self.root)
+        geometry = f'{width}x{height}+{left}+{bottom - height}'
+        if self.backdrop:
+            style = self.layout['style']
+            self.backdrop.configure(bg=style['background'])
+            self.backdrop.attributes('-alpha', style['background_opacity'])
+            self.root.attributes('-transparentcolor', style['background'])
+        for window in (self.backdrop, self.root):
+            if window is not None:
+                window.geometry(geometry)
+                window.attributes('-topmost', True)
+                window.update_idletasks()
+                self._click_through = win32.make_click_through(window)
+                if win32.IS_WINDOWS and self._click_through != 'ok':
+                    self.root.withdraw()
+                    self.backdrop.withdraw()
+                    raise RuntimeError(self._click_through)
+
+    def _show(self):
+        if self.backdrop:
+            self.backdrop.deiconify()
+        self.root.deiconify()
+        if self.backdrop:
+            self.root.lift(self.backdrop)
 
     def _bind_keys(self):
         self.root.bind('<Escape>', lambda event: self.quit())
@@ -113,11 +136,13 @@ class HudApp:
         style = layout['style']
         self.units = self.rider.units
         self.root.configure(bg=style['background'])
+        self.cells_frame.configure(bg=style['background'])
         self.frame.configure(bg=style['background'])
         self.banner.configure(bg=style['background'], fg=style['text_color'],
-                              font=('Segoe UI', max(9, style['font_size'] // 3)))
-        label_font = tkfont.Font(family='Segoe UI', size=max(8, style['font_size'] // 3))
-        value_font = tkfont.Font(family='Segoe UI', size=style['font_size'], weight='bold')
+                              font=('Segoe UI', -max(9, style['font_size'] // 3)))
+        label_font = tkfont.Font(family='Segoe UI', size=-max(8, style['font_size'] // 3))
+        value_font = tkfont.Font(family='Segoe UI', size=-style['font_size'], weight='bold')
+        self._fonts = (label_font, value_font)  # Keep Tk named fonts alive.
         for child in self.cells_frame.winfo_children():
             child.destroy()
         self._cell_widgets = []
@@ -132,6 +157,8 @@ class HudApp:
             value.pack(fill='x', padx=6)
             self._cell_widgets.append((cell, caption, value))
         self._place()
+        if self.backdrop and self.root.winfo_ismapped():
+            self.root.lift(self.backdrop)
 
     # -- telemetry ---------------------------------------------------------
     def start(self):
@@ -174,13 +201,11 @@ class HudApp:
     def toggle(self):
         if self._visible:
             self.root.withdraw()
+            if self.backdrop:
+                self.backdrop.withdraw()
             self._visible = False
         else:
-            self.root.deiconify()
-            try:
-                self.root.attributes('-topmost', True)
-            except tk.TclError:
-                pass
+            self._show()
             self._visible = True
         return self._visible
 
@@ -193,6 +218,12 @@ class HudApp:
         }
 
     def quit(self):
+        try:
+            self.root.withdraw()
+            if self.backdrop:
+                self.backdrop.withdraw()
+        except tk.TclError:
+            return
         if self._client is not None:
             self._client.stop()
         if self._hotkey is not None:

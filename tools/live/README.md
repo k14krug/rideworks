@@ -47,38 +47,20 @@ You can also run it directly:
 python -m rideworks.live --layout C:\RideWorks\rideworks-live-layout.json
 ```
 
-## Show / hide
+## Show, hide and stop
 
-Press **Ctrl+Alt+H** to show or hide the strip, even while Zwift has focus. If
-another program already owns that shortcut, the HUD reports the conflict in the
-console and you can choose a different `--hotkey`. **Esc** (or **H**) hides the
-strip only while it has focus.
+Keep the native Zwift HUD visible during initial testing. Check the console for
+click-through and hotkey status. Use **Ctrl+Alt+H** to toggle both layers when
+registration succeeds. Close the console to stop. For a bounded test add
+`--exit-after 90000` to close the strip after 90 seconds.
 
-## Leaving and restoring clicks
+## Windows behavior and limits
 
-The intended behavior is click-through without taking focus, but this has not
-been verified on Windows. To stop the HUD, close its console window or use Task
-Manager. Do not rely on the overlay until click-through and focus are verified.
+The strip uses the bottom of the selected monitor's work area above the taskbar.
+The background follows the layout opacity while the text stays solid. Use
+distinct text and background colors because Windows keys out the background
+color. Both layers are topmost and pass clicks through. Use windowed or
+borderless Zwift. Exclusive fullscreen is unsupported.
 
-## Known limitations (verify on your PC)
-
-* **Exclusive fullscreen** is not supported: a true exclusive-fullscreen game
-  surface is drawn over topmost windows. Use **borderless/windowed** Zwift. The
-  task requires documenting this rather than promising it.
-* **Click-through and no-focus-stealing** use the Win32 extended window styles
-  `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`. They
-  are best-effort and are **not verified on your machine** by the automated tests
-  (which run on Linux). Confirm once with Zwift borderless.
-* **Multi-monitor / DPI**: the strip is placed on the monitor named by the layout.
-  Mixed-DPI setups may place it slightly off; adjust with `--monitor` and the
-  layout's monitor index if needed.
-* The strip does not scale its own DPI beyond what Tk reports; if text looks small
-  on a high-DPI display, increase the layout font size.
-
-## Verified vs unverified
-
-The automated suite verifies layout validation, telemetry parsing, freshness and
-derived calculations, the render model, and the HUD's widget rendering under a
-virtual X display. It **cannot** verify Windows click-through, focus behaviour, or
-real Sauce/Zwift telemetry. Those remain for an actual ride (see
-`reports/LIVE-01/implementation.md`).
+See `reports/LIVE-01/implementation.md` for Windows evidence and outstanding
+ride checks. The original downloaded proof of concept predates these fixes.

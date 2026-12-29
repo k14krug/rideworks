@@ -133,12 +133,12 @@ def main(argv=None):
     from . import hud as hud_mod
     app = hud_mod.HudApp(selected, rider, units=rider.units, url=args.url, show=not args.hidden)
     status = app.apply_hotkey(args.hotkey) if args.hotkey else 'disabled'
-    if status != 'ok':
-        print(f'Global hotkey not active ({status}); use Esc/H only while the strip has focus.', file=sys.stderr)
+    print(f"Click-through {app.status['click_through']} | Hotkey {args.hotkey} {status}", flush=True)
+    print('Close this console to stop RideWorks Live.', flush=True)
     if args.watch:
         _watch(app, path)
     if args.exit_after:
-        app.root.after(args.exit_after, app.quit)
+        app.root.after(args.exit_after, app.root.quit)
     app.run()
     return 0
 

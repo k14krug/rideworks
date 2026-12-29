@@ -17,7 +17,7 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### LIVE-01 — RideWorks Live customizable Zwift HUD
 
-**Status:** in_progress — implementation and Linux/Chromium verification complete; awaiting HARD Analyst technical review, then HARD Owner Windows ride/Dev acceptance; no production deployment authorized.
+**Status:** in_progress — Windows proof of concept under test, awaiting HARD Analyst technical review, then HARD Owner Windows ride/Dev acceptance; no production deployment authorized.
 
 **Scope:** Native Windows bottom-edge HUD using Sauce local telemetry; configurable saved layouts via RideWorks Settings export; local offline layout; no historical recording or production changes.
 

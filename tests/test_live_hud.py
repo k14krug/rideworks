@@ -446,7 +446,7 @@ class HudWidgetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import os
-        if not os.environ.get('DISPLAY'):
+        if not win32.IS_WINDOWS and not os.environ.get('DISPLAY'):
             raise unittest.SkipTest('No X display for Tk')
         try:
             import tkinter
@@ -498,6 +498,33 @@ class HudWidgetTests(unittest.TestCase):
         app.apply_layout({**layout.default_layout(), 'fields': ['power', 'hr']})
         self.assertEqual([cell for cell, _, _ in app._cell_widgets], ['power', 'hr'])
 
+    @unittest.skipUnless(win32.IS_WINDOWS, 'Windows desktop only')
+    def test_windows_layers_keep_input_and_taskbar_clear(self):
+        import ctypes
+        app = self.build()
+        user32 = win32._user32()
+        left, top, right, bottom = win32.monitor_bounds(app.layout['monitor'])
+        for visible in (True, False, True):
+            if app._visible != visible:
+                app.toggle()
+            app.root.update()
+            for window in (app.root, app.backdrop):
+                hwnd = win32._hwnd(window)
+                self.assertEqual(bool(user32.IsWindowVisible(hwnd)), visible)
+                if not visible:
+                    continue
+                rect = win32._RECT()
+                self.assertTrue(user32.GetWindowRect(hwnd, ctypes.byref(rect)))
+                self.assertEqual((rect.left, rect.right, rect.bottom), (left, right, bottom))
+                style = user32.GetWindowLongW(hwnd, win32.GWL_EXSTYLE)
+                for flag in (win32.WS_EX_NOACTIVATE, win32.WS_EX_TRANSPARENT,
+                             win32.WS_EX_LAYERED, win32.WS_EX_TOOLWINDOW):
+                    self.assertTrue(style & flag)
+                alpha = ctypes.c_ubyte()
+                self.assertTrue(user32.GetLayeredWindowAttributes(hwnd, None, ctypes.byref(alpha), None))
+                expected = 255 if window is app.root else 255 * app.layout['style']['background_opacity']
+                self.assertAlmostEqual(alpha.value, expected, delta=1)
+
     def test_status_reports_platform_support(self):
         app = self.build()
         status = app.status
@@ -527,6 +554,28 @@ assert hotkey.status == 'ok'
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_start_waits_for_registration(self):
+        from unittest.mock import patch
+        import time
+
+        class User32:
+            def RegisterHotKey(self, *args):
+                time.sleep(0.05)
+                return 1
+
+            def PeekMessageW(self, *args):
+                return 0
+
+            def UnregisterHotKey(self, *args):
+                return 1
+
+        with patch.object(win32, 'IS_WINDOWS', True), patch.object(win32, '_user32', User32):
+            hotkey = win32.GlobalHotkey().start()
+            try:
+                self.assertEqual(hotkey.status, 'ok')
+            finally:
+                hotkey.stop()
 
     def test_inert_off_windows(self):
         if win32.IS_WINDOWS:  # pragma: no cover - verified on Windows only

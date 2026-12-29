@@ -10,6 +10,51 @@ Branch `task/live-01-zwift-hud`. Allowed Invocation `/TASK only`. This stops at
 the **HARD — Analyst technical review** gate; the **HARD — Owner Windows ride /
 Dev acceptance** gate remains open, and no production deployment is authorized.
 
+## Windows follow-up on the rider PC, 2026-12-29
+
+This section supersedes the initial Windows findings below. Python 3.12.10,
+Tk and a checkout-local virtual environment with the declared dependencies
+were used. The original downloaded launcher still runs old code.
+
+* A timed opaque strip away from the taskbar painted correctly. The old style
+  helper set the extended style to zero to read it, then enabled layering
+  without initializing alpha. A probe observed alpha zero. Full monitor bounds
+  also put the strip over the taskbar. These defects explain the symptoms
+  plausibly. The original taskbar hang was not deliberately replayed.
+* Read styles without clearing them. Use a color-keyed topmost text layer
+  above a separate topmost backdrop with the requested alpha. Both pass
+  clicks through. Use pixel font sizes and the work area. Stop on failure
+  to obtain bounds or apply input styles. Tk could activate its first wrapper
+  even while withdrawn. Release it before display. A momentary activation
+  during creation remains possible.
+* With Zwift running, the installed Sauce endpoint acknowledged the subscription
+  and supplied ride events. One sample had eight distinct world times in
+  12.08 seconds. A local screen crop showed the live strip with zero power,
+  speed and cadence, distance, gradient, average power and advancing elapsed
+  time. This is a short connection and display test. It does not validate
+  sensor accuracy, freshness, all fields or sustained performance.
+* At 150% scaling the primary strip occupied logical y=1312..1392, above
+  the 1440 desktop edge. The left display used x=-2560 and bottom y=1627.
+  Checked opacity 0.65 and an opaque backdrop. WindowFromPoint and GetAncestor
+  resolved through the strip to Zwift and separately to Shell_TrayWnd below.
+  Foreground handle matched before and after startup and programmatic
+  hide/show in the final probes. No private captures or telemetry committed.
+* The listener now waits for registration and prints the Windows error.
+  RegisterHotKey returned access denied in the Codex sandbox. Test Ctrl+Alt+H
+  outside that sandbox. Confirm physical taskbar and Zwift clicks, startup
+  focus, readability, both window modes and sustained riding before acceptance.
+  Preserve the native Zwift HUD for these tests.
+* From the checkout with the virtual environment active, run
+  `python -m rideworks.live --layout reports/LIVE-01/example-layout.json --exit-after 90000`.
+  Close the console for immediate termination. A 3500 ms timed exit and
+  `--check` passed. `python -m unittest discover -s tests -p test_live_hud.py`
+  ran 47 tests with 44 passes including real Windows widgets and delayed
+  registration, one non-Windows skip and two errors in server Settings paths.
+  Preview imports fcntl via home/web/strava. Storage opens a directory for
+  fsync, denied on Windows. Neither path runs in the desktop HUD. Linux
+  environments and server code were left alone. Full regression results
+  below are historical.
+
 ## Technology, dependencies and licenses
 
 * **HUD technology:** Python 3 + Tkinter with Win32 window-style calls through
@@ -172,7 +217,7 @@ rider weight, previews the strip, and exports/imports the JSON document.
 ## Windows component and packaging
 
 * `rideworks/live/hud.py` — the Tk strip (borderless, topmost, bottom-edge,
-  monitor placement, 3 s refresh).
+  monitor placement, event-driven refresh).
 * `rideworks/live/win32.py` — guarded Win32 helpers; inert on non-Windows. Click-
   through/always-on-top/no-activate via extended window styles; global hotkey via
   `RegisterHotKey`; monitor bounds via `EnumDisplayMonitors`.
@@ -225,7 +270,7 @@ were used.
   valid import accepted, and no horizontal overflow at 1440 and 390 px.
   Screenshots: `live-settings-1440.png`, `live-settings-390.png`.
 
-## Limitations and unverified checks
+## Initial limitations before Windows follow-up
 
 **Initial Windows proof-of-concept (Owner, 2026-12-29):** the launcher remained
 open, but no RideWorks overlay was visible and Ctrl+Alt+H appeared to have no

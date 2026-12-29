@@ -29,12 +29,6 @@ WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_APPWINDOW = 0x00040000
 
 GA_ROOT = 2
-HWND_TOPMOST = -1
-SWP_NOSIZE = 0x0001
-SWP_NOMOVE = 0x0002
-SWP_NOACTIVATE = 0x0010
-MONITOR_DEFAULTTONEAREST = 2
-
 WM_HOTKEY = 0x0312
 MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
@@ -77,7 +71,7 @@ def parse_hotkey(spec):
 class GlobalHotkey:
     """A best-effort system-wide hotkey that works while Zwift has focus.
 
-    The listener thread blocks in ``GetMessageW``; the callback is invoked from
+    The listener thread polls ``PeekMessageW``; the callback is invoked from
     that thread, so callers must marshal to their own UI thread. Failures to
     register (for example when another program owns the sequence) are reported
     through :attr:`status` rather than raised.
@@ -91,6 +85,7 @@ class GlobalHotkey:
         self.vk = 0
         self._thread = None
         self._stopped = threading.Event()
+        self._ready = threading.Event()
 
     def start(self):
         if not IS_WINDOWS:
@@ -101,15 +96,19 @@ class GlobalHotkey:
             self.status = f'unsupported: {error}'
             return self
         self._thread = threading.Thread(target=self._run, name='rideworks-live-hotkey', daemon=True)
+        self.status = 'registration pending'
         self._thread.start()
+        self._ready.wait(timeout=2)
         return self
 
     def _run(self):  # pragma: no cover - Windows only
         user32 = _user32()
         if not user32.RegisterHotKey(None, _HOTKEY_ID, self.modifiers | MOD_NOREPEAT, self.vk):
-            self.status = 'unavailable: hotkey already in use'
+            self.status = f'unavailable: {ctypes.WinError()}'
+            self._ready.set()
             return
         self.status = 'ok'
+        self._ready.set()
         try:
             message = ctypes.wintypes.MSG()
             while not self._stopped.is_set():
@@ -158,6 +157,17 @@ def _hwnd(window):
         return handle
 
 
+def release_initial_focus(*windows):
+    # Tk can activate the first wrapper even while withdrawn. Let Windows
+    # return focus to the previous app before presenting the strip.
+    user32 = _user32()
+    for window in windows:
+        hwnd = _hwnd(window)
+        if hwnd and user32.GetForegroundWindow() == hwnd:
+            user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE
+            user32.ShowWindow(hwnd, 0)  # SW_HIDE
+
+
 def make_click_through(window):
     """Apply click-through, no-activate and tool-window styles.
 
@@ -171,12 +181,15 @@ def make_click_through(window):
         if not hwnd:
             return 'unsupported: no window handle'
         set_long = getattr(user32, 'SetWindowLongPtrW', None) or user32.SetWindowLongW
-        style = set_long(ctypes.c_void_p(hwnd), GWL_EXSTYLE, 0)
+        style = user32.GetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE)
+        needs_alpha = not style & WS_EX_LAYERED
         style &= ~WS_EX_APPWINDOW
         style |= WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
         set_long(ctypes.c_void_p(hwnd), GWL_EXSTYLE, style)
-        user32.SetWindowPos(ctypes.c_void_p(hwnd), HWND_TOPMOST, 0, 0, 0, 0,
-                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+        if user32.GetWindowLongW(ctypes.c_void_p(hwnd), GWL_EXSTYLE) != style:
+            raise ctypes.WinError()
+        if needs_alpha and not user32.SetLayeredWindowAttributes(ctypes.c_void_p(hwnd), 0, 255, 2):
+            raise ctypes.WinError()
         return 'ok'
     except Exception as error:  # pragma: no cover - Windows only
         return f'unsupported: {error}'
@@ -195,7 +208,7 @@ def monitor_bounds(index):
             return 1
 
         enum_proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
-                                       ctypes.POINTER(_RECT), ctypes.c_double)
+                                       ctypes.POINTER(_RECT), ctypes.c_ssize_t)
         user32.EnumDisplayMonitors(0, 0, enum_proc(callback), 0)
         if not monitors:
             return None
@@ -204,7 +217,7 @@ def monitor_bounds(index):
         info.cbSize = ctypes.sizeof(_MONITORINFO)
         if not user32.GetMonitorInfoW(ctypes.c_void_p(hmonitor), ctypes.byref(info)):
             return None
-        rect = info.rcMonitor
+        rect = info.rcWork
         return rect.left, rect.top, rect.right, rect.bottom
     except Exception:  # pragma: no cover - Windows only
         return None

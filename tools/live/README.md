@@ -9,9 +9,10 @@ and never writes to it.
 
 1. **Windows 10/11** with **Python 3.10+**. The installer from
    <https://www.python.org/downloads/windows/> includes `tkinter`, which the HUD
-   uses. Tick *Add python.exe to PATH* during setup. The HUD has **no third-party
-   Python dependencies**; it speaks the Sauce WebSocket API with the standard
-   library.
+   uses. Tick *Add python.exe to PATH* during setup. When running from the full
+   checkout, install its dependencies with `python -m pip install .` from the
+   checkout root. The separately prepared standalone test bundle contains only
+   the HUD and does not require third-party Python packages.
 2. **Sauce for Zwift** installed and running, with its local web server enabled on
    the default port **1080**. Sauce stores your Zwift/Sauce credentials itself; the
    HUD never sees them.
@@ -55,13 +56,9 @@ strip only while it has focus.
 
 ## Leaving and restoring clicks
 
-The strip is click-through: mouse clicks pass to the window underneath, and it
-does not take focus, so normal Zwift interaction is unaffected. Because of that,
-the strip's own controls are not clickable during a ride. To stop the HUD, close
-it from the console window (Ctrl+C) or from the Task Manager.
-
-If you need to interact with the strip, start it with `--hidden` and reveal it only
-when you are not riding, or run a second copy without click-through for setup.
+The intended behavior is click-through without taking focus, but this has not
+been verified on Windows. To stop the HUD, close its console window or use Task
+Manager. Do not rely on the overlay until click-through and focus are verified.
 
 ## Known limitations (verify on your PC)
 

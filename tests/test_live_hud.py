@@ -5,6 +5,8 @@ API layer is asserted only for its non-Windows, inert behaviour.
 """
 import io
 import json
+import subprocess
+import sys
 import unittest
 
 from rideworks.live import fields, layout, render, telemetry, win32, ws
@@ -504,6 +506,28 @@ class HudWidgetTests(unittest.TestCase):
 
 
 class WindowsLayerTests(unittest.TestCase):
+    def test_hotkey_initializes_with_clean_python_imports(self):
+        script = """
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location('win32_standalone', sys.argv[1])
+win32 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(win32)
+class User32:
+    def RegisterHotKey(self, *args): return 1
+    def UnregisterHotKey(self, *args): return 1
+win32._user32 = lambda: User32()
+hotkey = win32.GlobalHotkey()
+hotkey._stopped.set()
+hotkey._run()
+assert hotkey.status == 'ok'
+"""
+        result = subprocess.run(
+            [sys.executable, '-S', '-c', script, win32.__file__],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_inert_off_windows(self):
         if win32.IS_WINDOWS:  # pragma: no cover - verified on Windows only
             self.skipTest('Platform is Windows')

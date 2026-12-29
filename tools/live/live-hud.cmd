@@ -25,7 +25,7 @@ if errorlevel 1 (
 )
 
 rem Locate the RideWorks checkout that contains the rideworks package.
-set "RIDEWORKS_ROOT=%~dp0.."
+set "RIDEWORKS_ROOT=%~dp0..\.."
 if not exist "%RIDEWORKS_ROOT%\rideworks\live\cli.py" (
   echo RideWorks Live: could not find the rideworks package next to this script.
   echo Run this launcher from the repository's tools\live folder, or pass the

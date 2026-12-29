@@ -16,10 +16,12 @@ Dev acceptance** gate remains open, and no production deployment is authorized.
   `ctypes` (`WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE |
   WS_EX_TOOLWINDOW`, and `RegisterHotKey`). Approved by the Analyst clarification
   (2026-12-29) conditional on real Windows click-through/no-focus verification.
-* **Runtime dependencies:** none added. Tkinter ships with the Windows
-  python.org distribution; the Sauce WebSocket client is a small standard-library
-  RFC6455 implementation (`rideworks/live/ws.py`), so the Windows PC needs only
-  Python 3.10+ and does not use the Linux `.venv`.
+* **Runtime dependencies:** none added to the application. Tkinter ships with
+  the Windows python.org distribution; the Sauce WebSocket client uses the
+  standard library. The full checkout imports the parent `rideworks` package and
+  therefore needs its declared Python dependencies. The separate standalone
+  test bundle uses a minimal parent package and needs only Python 3.10+ with
+  Tkinter; it does not use the Linux `.venv`.
 * **Sauce for Zwift:** GPL-3.0. RideWorks does not copy, link or derive from its
   code; it only reads the documented local WebSocket API, so no GPL obligation
   attaches to RideWorks under the usual separate-program reading (not legal
@@ -79,19 +81,20 @@ Field catalogue in `rideworks/live/fields.py`. Every field declares its origin:
 carried in the layout document. This follows the existing RideWorks convention
 (annual goal in miles, activity distances in miles).
 
-**Three-second power.** Rolling mean of the fresh `state.power` samples that fall
-in the half-open window `(now - 3 s, now]`. It is reported `ok` only when the
-samples in the window span at least 2 s (so a single sample, or samples too far
-apart, yield `missing`, never a repeated stale value or zero). Samples are kept
-for 5 s and discarded after a detected session reset, so a previous session's
-values cannot leak into the next.
+**Three-second power.** Rolling mean of received `state.power` samples in the
+half-open window `(now - 3 s, now]`, reported only when samples span at least
+2 s. The current implementation timestamps arrivals but does not reject repeated
+source timestamps or apply Sauce's reported age. Consequently repeated or stale
+source samples can be counted as fresh. This needs Analyst technical review;
+do not rely on the result for training.
 
 **Freshness / staleness.**
 
 * No event for > 3 s → every value is marked `stale` (orange) and a
   "Telemetry stale" banner appears; values are not silently kept as live.
 * No event for > 10 s → link `disconnected`, values clear to `--`, banner shows.
-* `state` present with no recent sample → `idle` ("No ride data yet").
+* An event with no `state` → `idle` ("No ride data yet"). Continued events
+  carrying old source data can appear live because source age is not enforced.
 * A genuine zero (e.g. `power: 0`) is shown as `0`, distinct from `--`
   (`missing`) and `n/a` (`unavailable`).
 
@@ -112,9 +115,9 @@ used for W/kg and the units; it does not carry an FTP snapshot, so the HUD does
 not show FTP-derived values offline. Settings states to re-export after changing
 FTP or weight so the offline file is not stale.
 
-**Session/rider isolation.** A decrease in `distance` or `worldTime`, or a change
-of `athleteId`, resets the retained power samples, so a new session or a
-different watched rider never mixes with the previous values.
+**Session/rider isolation.** A sufficient decrease in `distance`, a decrease in
+`worldTime`, or a change of `athleteId` resets the retained power samples. These
+are heuristics and have not established complete session isolation.
 
 ## Layout export/import contract
 
@@ -179,10 +182,12 @@ rider weight, previews the strip, and exports/imports the JSON document.
 * `tools/live/live-hud.cmd` — Windows launcher; `tools/live/README.md` — setup
   steps and limitations.
 
-Install on Windows: install Python 3.10+ from python.org (tkinter included); copy
-the checkout and an exported `rideworks-live-layout.json`; run
-`live-hud.cmd --layout <path>`. Start/stop: run the launcher / close the console
-or Task Manager. Show/hide: **Ctrl+Alt+H** (global), or Esc/H while focused.
+Full checkout setup on Windows: install Python 3.10+ with Tkinter and the
+checkout's declared dependencies, copy an exported layout, and run
+`live-hud.cmd --layout <path>`. For the initial test, a separate minimal ZIP
+includes the HUD, example layout and double-click launcher without requiring a
+package installation. Close its console to stop. **Ctrl+Alt+H** is intended to
+show/hide the HUD but has not been verified on Windows.
 
 ## Verification
 
@@ -191,6 +196,11 @@ were used.
 
 * **Full Python suite:** `env -u DEBUG .venv/bin/python -m unittest discover -s
   tests` → 734 tests, OK (baseline 690 + 44 new).
+* **Initial Windows test preparation:** added an explicit `ctypes.wintypes`
+  import needed by the hotkey listener, with an isolated-import regression test;
+  corrected the checkout launcher root path. The focused HUD suite passes
+  45 tests under Xvfb. A standalone bundle passed a clean-Python synthetic
+  WebSocket subscription, fragmented-message and HUD-rendering check on Linux.
 * **New unit tests** (`tests/test_live_hud.py`, 44 with an X display, 38 without):
   layout validation/round trip; RFC6455 framing, masking and fragmentation
   reassembly; subscription shape and message classification; field formatting in
@@ -230,11 +240,14 @@ host) — for Ken to check on the rider PC:**
 5. Practical CPU/GPU use during a ride and no interference with Zwift.
 6. Exact Sauce-installed-version field names/units (verified from pinned source
    `c06ca78`, not a live install).
+7. Freshness of source samples and three-second power: repeated source timestamps
+   and Sauce's reported age are not checked. Background opacity is not applied.
+   Neither is suitable for acceptance on the current evidence.
 
-The best-effort Windows calls (`make_click_through`) report `ok`/`unsupported` in
-the console; per the JIT, if click-through or focus cannot meet normal
-windowed/borderless riding, that is a **HARD Analyst** stop rather than an
-acceptance.
+The best-effort `make_click_through` function returns `ok`/`unsupported`, but
+the current launcher does not print that result. Per the JIT, if click-through
+or focus cannot meet normal windowed/borderless riding, that is a **HARD
+Analyst** stop rather than an acceptance.
 
 ## Files changed
 

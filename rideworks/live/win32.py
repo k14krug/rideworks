@@ -15,6 +15,7 @@ surface; that limitation is documented rather than promised.
 """
 
 import ctypes
+import ctypes.wintypes
 import sys
 import threading
 

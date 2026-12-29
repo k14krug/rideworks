@@ -23,7 +23,7 @@ from .settings import Settings
 from .performance import POLICY, performance_history
 
 STATIC = Path(__file__).with_name('static')
-ASSETS = {'ftp.js': 'text/javascript', 'power_curve.js': 'text/javascript', 'elapsed_power_curve.js': 'text/javascript', 'strict_power_curve.js': 'text/javascript', 'planning.js': 'text/javascript', 'training_state.js': 'text/javascript', 'home.js': 'text/javascript', 'nav.js': 'text/javascript', 'style.css': 'text/css', 'review.js': 'text/javascript', 'race_review.js': 'text/javascript', 'performance.js': 'text/javascript', 'mark.svg': 'image/svg+xml', 'settings.js': 'text/javascript', 'segment_history.js': 'text/javascript'}
+ASSETS = {'ftp.js': 'text/javascript', 'power_curve.js': 'text/javascript', 'elapsed_power_curve.js': 'text/javascript', 'strict_power_curve.js': 'text/javascript', 'planning.js': 'text/javascript', 'training_state.js': 'text/javascript', 'home.js': 'text/javascript', 'nav.js': 'text/javascript', 'style.css': 'text/css', 'review.js': 'text/javascript', 'race_review.js': 'text/javascript', 'performance.js': 'text/javascript', 'mark.svg': 'image/svg+xml', 'settings.js': 'text/javascript', 'segment_history.js': 'text/javascript', 'live.js': 'text/javascript'}
 
 
 def duration(seconds):
@@ -697,6 +697,8 @@ class Application:
                 return 200, 'text/html', self.page(store, segments_page(store, self.settings, url.query, zone), display_zone=zone.key)
             if path == '/settings':
                 return 200, 'text/html', self.page(store, shell('Settings', self.settings.content(local_time,url.query), active='settings', page_class='settings-redesign'), display_zone=zone.key)
+            if path == '/settings/live/export':
+                return 200, 'application/json', self.settings.live.export_payload(self.settings)
             if path == '/':
                 from .home import home_page
                 from .planning import write_history_caches
@@ -1033,7 +1035,7 @@ def create_server(data_dir=None, port=8765, *, debug=False, settings_factory=Set
                             limit = 0
                             status, content_type, body = 400, 'text/plain', str(exc).encode()
                     else:
-                        limit = 1_000_000 if is_review else 256_000 if path.startswith('/segments/history/') else 1024
+                        limit = 1_000_000 if is_review else 256_000 if path.startswith('/segments/history/') else 256_000 if path.startswith('/settings/live/') else 1024
                     if not limit:
                         pass
                     elif not size.isascii() or not size.isdecimal() or not 0 < int(size) <= limit:

@@ -13,7 +13,7 @@ dependencies = ["fitdecode==0.11.0", "Pillow>=10.3,<13"]
 rideworks = "rideworks.__main__:main"
 
 [tool.setuptools]
-packages = ["rideworks"]
+packages = ["rideworks", "rideworks.live"]
 
 [tool.setuptools.package-data]
 rideworks = ["static/*"]

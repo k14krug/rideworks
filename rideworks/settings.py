@@ -12,6 +12,7 @@ from .config import ConfigurationError, strava_credentials
 from .errors import RideWorksError
 from .goals import annual_goal, browser_zone, query_zone, set_annual_goal
 from .http_access import HTTPAccess
+from .live.settings_actions import ACTIONS as LIVE_ACTIONS, LiveError, LiveSettings
 from .performance import rebuild_performance
 from .store import Store
 from .strava import (ApiClient, ApiError, AuthenticationError, OperationBusyError, TokenFile, authorization_url,
@@ -57,6 +58,7 @@ class Settings:
         self.segment_history_draft = None
         self.port = 8765
         self.access = HTTPAccess()
+        self.live = LiveSettings()
 
     def configured(self):
         try:
@@ -185,7 +187,7 @@ class Settings:
 <div><dt>App credentials</dt><dd id="strava-credentials">{'Configured' if credentials else 'Missing'}</dd></div>
 <div><dt>Last successful sync</dt><dd id="strava-last-sync">{last_time}</dd></div></dl>
 {setup}{notice}{outcome}<div class="strava-actions">{actions}</div>
-<p class="strava-manual-note">Sync runs only when you choose Sync now. It does not run continuously.</p></section>{self.goal_content(query)}<section class="panel"><h2>Data store</h2><p>Your activity history, originals and local settings are stored here:</p><p id="active-data-dir"><code>{escape(str(self.data_dir))}</code></p></section></div>'''
+<p class="strava-manual-note">Sync runs only when you choose Sync now. It does not run continuously.</p></section>{self.goal_content(query)}{self.live.content(self, query)}<section class="panel"><h2>Data store</h2><p>Your activity history, originals and local settings are stored here:</p><p id="active-data-dir"><code>{escape(str(self.data_dir))}</code></p></section></div><script src="/static/live.js" defer></script>'''
 
     @staticmethod
     def redirect(location='/settings'):
@@ -211,13 +213,16 @@ class Settings:
     def post(self, path, body, origin):
         goal_action = path == '/settings/annual-goal'
         segment_action = path == '/segments/add'
+        live_action = path.startswith('/settings/live/')
         history_actions = ('/segments/history/preview', '/segments/history/save', '/segments/history/match')
         history_action = path in history_actions
         try:
+            if live_action and len(body) > 128_000:
+                return 413, {}, b'Layout import exceeds the allowed size.'
             if history_action and len(body) > 256_000:
                 return 413, {}, b'History import exceeds the allowed size.'
-            values = parse_qs(body.decode('ascii'), max_num_fields=202 if history_action else 3 if goal_action else 2,
-                              strict_parsing=True, keep_blank_values=goal_action or history_action)
+            values = parse_qs(body.decode('ascii'), max_num_fields=202 if history_action else 205 if live_action else 3 if goal_action else 2,
+                              strict_parsing=True, keep_blank_values=goal_action or history_action or live_action)
             supplied = values.get('nonce', [])
             valid = len(supplied) == 1 and secrets.compare_digest(supplied[0].encode(), self.nonce.encode())
         except (ValueError, UnicodeError):
@@ -234,9 +239,12 @@ class Settings:
             return 400, {}, b'Invalid Sync action.'
         if segment_action and (set(values) != {'nonce', 'link'} or len(values['link']) != 1):
             return 400, {}, b'Paste a Strava activity-effort link.'
+        live_name = path.removeprefix('/settings/live/') if live_action else None
+        if live_action and live_name not in LIVE_ACTIONS:
+            return 404, {}, b'Unknown Settings action.'
         if goal_action and (set(values) not in ({'nonce','tz','target_miles'},{'nonce','tz','clear'}) or any(len(v)!=1 for v in values.values())):
             return 400, {}, b'Invalid annual goal form. Reload Settings and try again.'
-        if not history_action and path not in ('/settings/strava/connect', '/settings/strava/sync', '/settings/strava/disconnect', '/settings/performance/rebuild', '/settings/power-curves/rebuild', '/settings/annual-goal', '/segments/add'):
+        if not history_action and not live_action and path not in ('/settings/strava/connect', '/settings/strava/sync', '/settings/strava/disconnect', '/settings/performance/rebuild', '/settings/power-curves/rebuild', '/settings/annual-goal', '/segments/add'):
             return 404, {}, b'Unknown Settings action.'
         if not self.operation.acquire(blocking=False):
             return 409, {}, NOTICES['busy'].encode()
@@ -275,6 +283,15 @@ class Settings:
                         return 400, {}, str(error).encode()
                     self.goal_notice = 'Annual goal saved.' if 'target_miles' in values else 'Annual goal cleared.'
                     return self.redirect('/settings?'+urlencode({'tz':zone.key})+'#annual-goal')
+                if live_action:
+                    try:
+                        outcome = self.live.handle(self, live_name, values)
+                    except LiveError as error:
+                        self.live.error = str(error)
+                        return self.redirect('/settings#rideworks-live')
+                    if outcome is not None:
+                        return outcome
+                    return self.redirect('/settings#rideworks-live')
                 if path == '/settings/performance/rebuild':
                     with TokenFile(self.data_dir).lock():
                         result = rebuild_performance(store)

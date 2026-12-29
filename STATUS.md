@@ -2,8 +2,8 @@
 
 **Product:** RideWorks.
 **Current task:** LIVE-01 — RideWorks Live customizable Zwift HUD.
-**State:** `pending` — Owner approved Sauce dependency; Analyst JIT committed.
-**Branch:** `main`.
-**Verification:** Implementation and Windows ride checks not started.
-**Next action:** Owner invokes `/TASK LIVE-01`; Dex refreshes main and follows JIT. No production deployment authorized for LIVE-01.
-**Previous task:** SEG-02 done; PR #70 merged as `38a16be`. Owner-approved production cutover remains unverified; verified backup before schema migration and read-only smoke check before Sync/import remain required. No host action performed here.
+**State:** `ready_for_review` — HARD Analyst technical review; Windows ride/Dev acceptance pending.
+**Branch:** `task/live-01-zwift-hud`.
+**PR:** draft PR (to be opened/updated from this branch).
+**Verification:** 734 Python tests pass; Settings browser checks pass in Chromium (11/11); HUD renders live/stale/offline/missing/metric states on a virtual X display against synthetic Sauce. Windows click-through/focus, real Sauce telemetry and a live ride are **unverified** here. See the [implementation report](reports/LIVE-01/implementation.md).
+**Next action:** HARD Analyst technical review. No production deployment authorized for LIVE-01.

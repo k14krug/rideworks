@@ -1,0 +1,61 @@
+{
+  "schema": "rideworks-live-layout",
+  "version": 1,
+  "units": "imperial",
+  "selected": "Ride",
+  "layouts": [
+    {
+      "name": "Default",
+      "fields": [
+        "power",
+        "hr",
+        "cadence",
+        "speed",
+        "distance",
+        "climbing",
+        "elapsed"
+      ],
+      "style": {
+        "font_size": 28,
+        "text_color": "#f2f5f7",
+        "value_color": "#ffd24a",
+        "label_color": "#9fb0bf",
+        "background": "#0b0e12",
+        "background_opacity": 0.65
+      },
+      "height": 72,
+      "monitor": 0
+    },
+    {
+      "name": "Ride",
+      "fields": [
+        "power",
+        "power_3s",
+        "power_avg",
+        "power_np",
+        "work",
+        "hr",
+        "cadence",
+        "speed",
+        "distance",
+        "climbing",
+        "gradient",
+        "elapsed"
+      ],
+      "style": {
+        "font_size": 32,
+        "text_color": "#f2f5f7",
+        "value_color": "#ffd24a",
+        "label_color": "#9fb0bf",
+        "background": "#0b0e12",
+        "background_opacity": 0.65
+      },
+      "height": 80,
+      "monitor": 0
+    }
+  ],
+  "rider": {
+    "weight_kg": null,
+    "weight_note": ""
+  }
+}

@@ -17,7 +17,7 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### PERF-01 — 20-minute Peak trend
 
-**Status:** pending — Owner-directed 2026-12-30.
+**Status:** blocked — Owner-directed 2026-12-30; awaiting Analyst clarification of date-only envelope and range boundaries in #72.
 
 **Scope:** Default monthly-winner-preserving Peak trend in 20-Minute History and shared 12-month Home series; tight Trend only axes, evidence toggle and vertex provenance. Preserve strict eligibility and existing monthly results.
 

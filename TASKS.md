@@ -15,6 +15,16 @@ Only one implementation/research task should normally be `in_progress`.
 
 ## Planned work
 
+### PERF-01 — 20-minute Peak trend
+
+**Status:** pending — Owner-directed 2026-12-30.
+
+**Scope:** Default monthly-winner-preserving Peak trend in 20-Minute History and shared 12-month Home series; tight Trend only axes, evidence toggle and vertex provenance. Preserve strict eligibility and existing monthly results.
+
+**Execution:** [JIT](docs/tasks/PERF-01.md); `/TASK PERF-01` only. HARD Analyst then Owner Dev acceptance. No production deployment authorized.
+
+---
+
 ### LIVE-01 — RideWorks Live customizable Zwift HUD
 
 **Status:** blocked — Owner discontinued LIVE-01 on 2026-12-30. Do not resume without explicit Owner authorization.

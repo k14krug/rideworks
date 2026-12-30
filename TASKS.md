@@ -17,11 +17,11 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### LIVE-01 — RideWorks Live customizable Zwift HUD
 
-**Status:** pending.
+**Status:** blocked — Owner discontinued LIVE-01 on 2026-12-30. Do not resume without explicit Owner authorization.
 
 **Scope:** Native Windows bottom-edge HUD using Sauce local telemetry; configurable saved layouts via RideWorks Settings export; local offline layout; no historical recording or production changes.
 
-**Execution:** [JIT](docs/tasks/LIVE-01.md); `/TASK LIVE-01` only. HARD Analyst technical review then HARD Owner Windows ride/Dev acceptance.
+**Execution:** Discontinued. The [JIT](docs/tasks/LIVE-01.md) and unmerged branch are retained for history; draft PR #71 was closed without merging.
 
 ---
 

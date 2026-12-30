@@ -555,12 +555,18 @@ def thin_review_page(row, streams=None, stream_reason=None, recent=None):
 
 def performance_page(store, nonce='', query=''):
     from .performance import performance_history
-    from .performance_view import performance_view
+    from .performance_view import peak_trend, performance_view
     from .power_curve_page import panel as curve_panel
     curve_mode = parse_qs(query, keep_blank_values=True).get('curve', [''])[0] == '1'
     history = performance_history(store)
     points = history['points']
     view = performance_view(points)
+    as_of = datetime.fromisoformat(view['as_of'])
+    view['peak_ranges'] = {
+        key: peak_trend(points, start=datetime.fromisoformat(start), as_of=as_of)
+        for key, start in view['range_starts'].items()
+    }
+    view['peak_ranges']['all'] = peak_trend(points, start=None, as_of=as_of)
     def safe_json(value):
         return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     def summary_card(key, label):
@@ -581,10 +587,10 @@ def performance_page(store, nonce='', query=''):
 <section class="panel performance-chart-panel">
 <div class="performance-controls">
 <div class="performance-control-group"><span>Range</span><div class="performance-ranges" role="group" aria-label="Range"><button type="button" data-range="3mo">3 mo</button><button type="button" data-range="6mo">6 mo</button><button type="button" data-range="1yr" aria-pressed="true">1 yr</button><button type="button" data-range="3yr">3 yr</button><button type="button" data-range="all">All</button></div></div>
-<div class="performance-control-group"><span>View</span><div class="performance-views" role="group" aria-label="View"><button type="button" data-view="rolling" aria-pressed="true">Rolling 42-day</button><button type="button" data-view="monthly">Monthly best</button><button type="button" data-view="yearly">Yearly best</button></div></div>
+<div class="performance-control-group"><span>View</span><div class="performance-views" role="group" aria-label="View"><button type="button" data-view="peak" aria-pressed="true">Peak trend</button><button type="button" data-view="rolling">Rolling 42-day</button><button type="button" data-view="monthly">Monthly best</button><button type="button" data-view="yearly">Yearly best</button></div></div>
 <div class="performance-control-group"><span>Evidence</span><div class="performance-evidence-control" role="group" aria-label="Chart evidence"><button type="button" data-evidence="trend" aria-pressed="true">Trend only</button><button type="button" data-evidence="rides">Trend + rides</button></div></div>
 </div>
-<div class="performance-chart-heading"><div><h2 id="performance-chart-title">Rolling 42-day best</h2><p id="performance-chart-caption">Strongest qualifying ride in each trailing 42-day window</p></div><span id="performance-visible-count"></span></div>
+<div class="performance-chart-heading"><div><h2 id="performance-chart-title">Peak trend</h2><p id="performance-chart-caption">Monthly bests and stronger intermediate efforts</p></div><span id="performance-visible-count"></span></div>
 <svg id="performance-chart" role="img" tabindex="0" aria-label="20-minute power history in watts. Arrow keys inspect results; Enter opens the selected Activity."></svg>
 <p id="performance-chart-empty" hidden>No eligible evidence in this period. Choose a longer range.</p>
 <div class="performance-selection"><p id="performance-selection-label">Selected result</p><div id="performance-readout" aria-live="polite"><time id="performance-date"></time><a id="performance-activity"></a><strong id="performance-watts"></strong></div>
@@ -614,6 +620,7 @@ def performance_page(store, nonce='', query=''):
 <p>Virtual Ride file-backed power has precedence. When no file-backed power evidence exists, current Strava API time/watts streams may qualify if device watts are confirmed, both streams are high resolution and full length, and valid timing/power supports a complete window. Power presence alone does not establish measured origin. Outdoor Ride power remains excluded.</p>
 <p>RideWorks calculates the highest average over exactly 1,200 samples with consecutive one-second timestamps or returned offsets and complete power. Zero watts count; missing power, gaps and duplicate or backward timing invalidate affected windows. No interpolation, resampling or repair occurs. Exact ties choose the earliest window; display rounds whole watts half up.</p>
 <p>The trend retains the strongest qualifying result in the trailing 42 days, changing when a ride enters or leaves the window. A result expires exactly 42 days after its Activity start. Gaps mean there is no qualifying result; the line is demonstrated evidence rather than an estimated daily performance series. Time ranges end at the page's current time; monthly and yearly bests use displayed calendar periods and only rides within the selected range. Period-best lines connect consecutive calendar periods at the contributing ride dates, with point markers. Missing periods have no mark and break the line. Raw values choose the best; exact ties retain the earliest Activity.</p>
+<p>Peak trend preserves each Los Angeles calendar month's best and adds intermediate rides above the connecting segments. Missing months break the line. Unknown-timezone source dates use noon solely as a chart coordinate, not an observed ride time; partial range boundaries include their local calendar dates. Raw ties use the earliest source date and then Activity ID.</p>
 <p>Method: best-average-power-v1 · Policy: {POLICY}. One eligible file Source controls each file-backed Activity result; multiple eligible file Sources are ambiguous and excluded. API evidence cannot bypass ineligible file-backed power. API results retain stream/summary provenance and returned-offset window bounds. CSV and summary averages never substitute for sample power. Ineligible or missing results are not plotted as zero.</p>
 </details>
 <details class="panel performance-future"><summary>Future Performance candidates</summary><p>Possible future direction includes FTP and historical athlete context and explainable performance or training-state signals. These are candidates, not implemented features or delivery commitments.</p></details></div>{curve_panel(store,nonce,query=query,visible=curve_mode)}

@@ -561,7 +561,8 @@ or competing sources until a rebuild. No background recalculation is added.
 
 Performance is one analysis surface, rendering persisted results and metadata
 without querying native streams. Range offers 3 months, 6 months, 1 year, 3 years
-and All. View offers Rolling 42-day (default), Monthly best and Yearly best.
+and All. View offers Peak trend (default), Rolling 42-day, Monthly best and
+Yearly best.
 The default range is one year. Optional subdued ride dots remain supporting
 observations. Four compact cards show current 42-day best, latest eligible ride,
 best in the last 12 months and lifetime best, with Activity date/link and freshness.
@@ -578,8 +579,13 @@ calendar month/year and use only rides inside the selected range. One best is
 shown per non-empty period, at its contributing ride date. Monthly/yearly views
 use lines with point markers; lines connect only consecutive calendar periods.
 Missing months/years have no mark and break the line. The same raw-max/earliest-tie rule applies, without averaging or smoothing.
-Unknown-zone source dates remain explicitly source-dated in period views and
-lifetime evidence, without membership in absolute timed windows.
+Peak trend uses Los Angeles calendar months, retains each monthly winner, and
+adds intermediate rides needed to keep the straight-line ceiling above plotted
+rides between winners. Empty months break the line. Exact ties use the earliest
+source date and then Activity ID. Unknown-zone source dates use local noon as a
+plotting coordinate only, never as an observed instant; they are included by
+calendar date at partial range boundaries. Trend-only axes fit visible values,
+while Trend + rides preserves the zero-based supporting-ride scale.
 
 Hover, arrow keys, Home/End and Enter inspect or open the contributing Activity.
 Known date/time readouts are browser-local, compact and omit GMT offset suffixes;
@@ -915,7 +921,8 @@ then current API summary `average_watts`. CSV watts and raw stream averages are
 not used. Selected values retain summary-source provenance in the payload.
 
 The dashboard reuses current `virtual-power-evidence-v2` / `best-average-power-v1`
-results, current 42-day best, latest eligible ride and exact prior-six-week
+results, the shared last-12-month Peak trend, current 42-day best, latest
+eligible ride and exact prior-six-week
 context. It recalculates cheap mileage presentation without loading raw streams
 or materializing aggregates. Pending Performance retains the existing exception
 banner and affected stale points stay suppressed. Normal sync updates Home on

@@ -1,23 +1,61 @@
 # PERF-01 implementation
 
-## Blocked: date-only coordinates and range boundaries
+## Result
 
-Issue #72 requests Analyst clarification. Eligible Performance points can have
-an unknown timezone and only a source calendar date, while the brief requires
-an upper envelope based on actual-time interpolation. A date alone does not
-determine its position relative to a chord or a partial-day range boundary.
+The shared Peak trend calculation retains each Los Angeles calendar month's
+winner and inserts a straight-line ceiling between consecutive monthly winners.
+Missing months break the series. Raw-watt ties use the existing earliest
+source-date/Activity-ID rule. Date-only results use noon on their source date
+solely as a chart coordinate; partial range boundaries include their local
+calendar dates, and the UI labels their timezone unknown. This implements the
+Analyst clarification for #72 without claiming a recorded instant.
 
-Synthetic check:
+Home and 20-Minute History consume the same calculation and padded Peak trend
+domain. All four history views fit Trend-only values; Trend + rides retains the
+zero-based evidence scale. Home links to 1-year Peak trend and supports vertex
+inspection. Eligibility, source selection, persisted power, and Power Curve
+calculations were not changed.
+
+## Verification
+
+Synthetic fixtures only; no personal source data, database, or screenshots
+were committed or used. The following commands passed:
 
 ```bash
-python3 -c "from datetime import datetime, timezone; a=datetime(2026,1,1,tzinfo=timezone.utc); b=datetime(2026,2,1,tzinfo=timezone.utc); watt=lambda t: 300-100*(t-a).total_seconds()/(b-a).total_seconds(); print('Jan 16 00:00 hypothetical:',round(watt(datetime(2026,1,16,tzinfo=timezone.utc)),3),'W; Jan 16 23:59 hypothetical:',round(watt(datetime(2026,1,16,23,59,tzinfo=timezone.utc)),3),'W')"
+PYTHONPATH=tests .venv/bin/python -m unittest tests.test_rideworks_performance_view tests.test_home_trends tests.test_rideworks_performance tests.test_rideworks_dashboard
+.venv/bin/python -m unittest discover -s tests
+node --check rideworks/static/performance.js
+node --check rideworks/static/home.js
+node --check tools/verify_perf_01_browser.js
+git diff --check
 ```
 
-The chord is 251.613 W and 248.389 W at those respective hypothetical
-instants. A 250 W date-only result could therefore fall below or above it.
-This example contains no personal data.
+The full regression run passed 696 tests. Focused tests cover true dates,
+monthly anchors, intermediate ceiling violations, gaps, ties and coincident
+coordinates, Los Angeles/DST date-only boundaries, flat/empty domains, and
+fixed-as-of Home/history series parity. Pylance reported no Python syntax
+errors in the four changed application modules.
 
-The Analyst must define date-only plotting/interpolation coordinates, the
-envelope guarantee, and inclusion at partial-day range boundaries. No
-implementation, production action, or source-data mutation has occurred.
-Focused tests, full regression, browser checks, and acceptance remain unrun.
+Browser acceptance used the existing synthetic preview generator and installed
+Chromium. To reproduce, choose a new disposable data directory and use a
+Playwright CLI configuration for the local Chromium executable:
+
+```bash
+PYTHONPATH=.venv/lib/python3.10/site-packages .venv/bin/python tools/preview_home.py --perf-01-peaks --data-dir "$DATA_DIR"
+PYTHONPATH=.venv/lib/python3.10/site-packages .venv/bin/python -m rideworks --data-dir "$DATA_DIR" serve --port 18822
+npx --offline --yes --package @playwright/cli playwright-cli -s=perf01 open http://127.0.0.1:18822/performance --config="$PLAYWRIGHT_CONFIG"
+npx --offline --yes --package @playwright/cli playwright-cli -s=perf01 run-code --filename tools/verify_perf_01_browser.js
+npx --offline --yes --package @playwright/cli playwright-cli -s=perf01 close
+```
+
+The browser check passed all four Trend-only/Trend + rides scale toggles and
+restoration, shared-series/domain parity, source disclosure, keyboard and
+hover inspection, activity navigation, Home's direct history link, and
+1440/390/320 px layout. Manual browser checks also exercised pointer clicks
+on both charts. No browser errors were observed.
+
+## Gates
+
+HARD Analyst technical review remains required, followed by Owner running-Dev
+visual and interaction acceptance. No merge or production deployment was
+performed or authorized.

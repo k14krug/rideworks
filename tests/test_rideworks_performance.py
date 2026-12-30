@@ -212,7 +212,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertIn('href="/performance" class="active" aria-current="page"',html)
         self.assertIn('href="/" class="active" aria-current="page"',self.app.get('/')[2].decode())
         self.assertIn('\\u003c',html)
-        self.assertIn('data-view="rolling" aria-pressed="true"',html)
+        self.assertIn('data-view="peak" aria-pressed="true"',html)
         self.assertIn('Monthly best',html)
         self.assertIn('Yearly best',html)
         self.assertIn('Future Performance candidates',html)

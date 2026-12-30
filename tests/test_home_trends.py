@@ -1,6 +1,7 @@
 """Home presentation contracts, with synthetic source values and fixed clocks."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+import json
 import re
 import tempfile
 from unittest import TestCase
@@ -10,10 +11,11 @@ from zoneinfo import ZoneInfo
 
 from rideworks.dashboard import dashboard
 from rideworks.home import fitness_chart, home_page, power_chart
-from rideworks.performance_view import performance_view
+from rideworks.performance_view import peak_trend, performance_view
 from rideworks.store import Store
 from rideworks.training_state import daily_series
 from rideworks.training_state_page import training_home
+from rideworks.web import performance_page
 
 
 def svg(html):
@@ -29,7 +31,7 @@ def fitness(days, today='2026-10-28'):
 
 
 def point(identity, stamp, watts):
-    return dict(activity_id=identity,start_time=stamp,date_key=stamp,absolute_time=True,
+    return dict(activity_id=identity,start_time=stamp,date_key=stamp,date_day=stamp[:10],absolute_time=True,
                 average_watts=watts,rounded_watts=int(watts+.5),title='Synthetic effort')
 
 
@@ -42,6 +44,7 @@ def performance(points, as_of):
     selected=lambda index: points[index] if index is not None else None
     return dict(range_start=start,range_end=view['as_of'],
                 current=selected(view['summaries']['current']),latest=selected(view['summaries']['latest']),
+                points=points, peak=peak_trend(points,start=datetime.fromisoformat(start),as_of=as_of),
                 rolling=[dict(at=s['at'],point=selected(s['index'])) for s in steps])
 
 
@@ -117,7 +120,7 @@ class FitnessChartTests(TestCase):
 
 
 class PerformanceChartTests(TestCase):
-    def test_current_rolling_best_is_not_latest_ride_and_window_is_twelve_months(self):
+    def test_peak_chart_preserves_current_and_latest_distinction_and_twelve_month_range(self):
         points=[point('old','2025-10-01T12:00:00+00:00',222),
                 point('best','2026-10-10T12:00:00+00:00',208.4),
                 point('latest','2026-10-27T12:00:00+00:00',137.2)]
@@ -127,35 +130,38 @@ class PerformanceChartTests(TestCase):
         self.assertEqual(data['latest']['activity_id'],'latest')
         self.assertEqual(chart.get('data-range-start'),'2025-10-28T18:00:00+00:00')
         self.assertEqual(chart.get('data-range-end'),'2026-10-28T18:00:00+00:00')
-        self.assertEqual(endpoint(chart).get('data-value'),'208.4')
-        self.assertEqual(endpoint(chart).find('text').text,'208 W')
-        self.assertEqual(float(endpoint(chart).find('circle').get('cx')),570)
+        vertices=chart.findall("a[@class='home-power-vertex']")
+        self.assertEqual([v.get('data-watts') for v in vertices],['208'])
+        self.assertEqual(vertices[0].get('href'),'/activities/best')
+        self.assertLess(float(chart.get('data-y-min')),208.4)
+        self.assertGreater(float(chart.get('data-y-max')),208.4)
         self.assertIn('href="/activities/best"',power_chart(data,ZoneInfo('UTC')))
 
-    def test_expiry_and_unknown_timezone_do_not_label_a_stale_effort_current(self):
+    def test_old_and_unknown_timezone_peaks_keep_their_source_dates(self):
         data=performance([point('expired','2026-09-16T18:00:00+00:00',210)],
                          datetime(2026,10,28,18,tzinfo=timezone.utc))
         html=power_chart(data,ZoneInfo('UTC'))
-        self.assertIsNone(endpoint(svg(html)))
-        self.assertIn('Current 42-day best unavailable',html)
+        self.assertIn('Sep 16, 2026',html)
+        self.assertNotIn('Current rolling 42-day best',html)
         unknown=point('unknown','2026-10-28T12:00:00',300)|dict(absolute_time=False)
         html=power_chart(performance([unknown],datetime(2026,10,28,18,tzinfo=timezone.utc)),ZoneInfo('UTC'))
-        self.assertNotIn('<svg',html)
+        self.assertIn('2026-10-28 · timezone unknown',html)
+        self.assertNotIn('2026-10-28T12:00:00',html)
 
-    def test_missing_windows_break_rolling_curve(self):
+    def test_missing_months_break_peak_curve(self):
         data=performance([point('a','2026-01-01T12:00:00+00:00',210),
                           point('b','2026-10-27T12:00:00+00:00',180)],
                          datetime(2026,10,28,18,tzinfo=timezone.utc))
         chart=svg(power_chart(data,ZoneInfo('UTC')))
         self.assertEqual(len(chart.findall("path[@class='home-power-line']")),2)
-        self.assertEqual(endpoint(chart).find('text').text,'180 W')
+        self.assertEqual(chart.findall("a[@class='home-power-vertex']")[-1].get('data-watts'),'180')
 
     def test_leap_year_window_and_flat_or_absent_power(self):
         as_of=datetime(2024,2,29,18,tzinfo=timezone.utc)
         data=performance([point('a','2024-02-28T12:00:00+00:00',0)],as_of)
         chart=svg(power_chart(data,ZoneInfo('UTC')))
         self.assertEqual(chart.get('data-range-start'),'2023-02-28T18:00:00+00:00')
-        self.assertEqual(endpoint(chart).find('text').text,'0 W')
+        self.assertEqual(chart.find("a[@class='home-power-vertex']").get('data-watts'),'0')
         self.assertNotIn('<svg',power_chart(performance([],as_of),ZoneInfo('UTC')))
 
     def test_home_keeps_performance_chart_and_card_links(self):
@@ -171,8 +177,29 @@ class PerformanceChartTests(TestCase):
         summary=re.search(r'class="panel home-summary"[^>]*>(.*?)</section>',html,re.S)[1]
         self.assertNotIn('208 W',summary)
         self.assertNotIn('137 W',summary)
-        self.assertIn('208 W</text>',html)
+        self.assertIn('208 W</strong>',html)
         self.assertIn('href="/activities/a"',html)
-        self.assertIn('href="/performance">View Performance',html)
+        self.assertIn('href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Performance',html)
         self.assertIn('href="/training-state">View Training State',html)
         self.assertLess(html.index('class="panel home-training'),html.index('class="panel home-performance'))
+
+    def test_home_and_history_use_identical_peak_series_at_fixed_as_of(self):
+        points = [point('jan','2026-01-02T18:00:00+00:00',300),
+                  point('intermediate','2026-01-25T18:00:00+00:00',290),
+                  point('feb','2026-02-20T18:00:00+00:00',200)]
+        as_of = datetime(2026,3,1,18,tzinfo=timezone.utc)
+        history = dict(points=points, policy='test', method='test', pending=0,
+                       current=len(points), missing_dates=0)
+        view = performance_view(points, as_of=as_of)
+        with tempfile.TemporaryDirectory() as root, Store(root) as store:
+            with patch('rideworks.dashboard.performance_history', return_value=history), \
+                 patch('rideworks.dashboard.select_recent_context', return_value=None):
+                home = dashboard(store,'America/Los_Angeles',as_of=as_of)['performance']
+            with patch('rideworks.performance.performance_history', return_value=history), \
+                 patch('rideworks.performance_view.performance_view', return_value=view), \
+                 patch('rideworks.power_curve_page.panel', return_value=''):
+                html = performance_page(store)
+        payload = json.loads(re.search(r'<script id="performance-view" type="application/json">(.*?)</script>',html,re.S)[1])
+        self.assertEqual(home['peak'],payload['peak_ranges']['1yr'])
+        self.assertEqual([points[v['index']]['activity_id'] for segment in home['peak']['segments'] for v in segment],
+                         ['jan','intermediate','feb'])

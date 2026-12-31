@@ -75,7 +75,8 @@ and 1920 px, and scrolls without page overflow at 390 and 320 px.
 
 ## Owner sidebar and Power terminology refinements
 
-The sidebar now shows Mileage and opens Power views in a click-activated flyout.
+The sidebar now shows Mileage and initially opened Power views in a
+click-activated flyout; the later hover refinement is described below.
 The Power section, Home card and related links and breadcrumb use consistent
 Power labels; existing URLs and calculations remain unchanged. The native
 disclosure remains available without JavaScript.
@@ -105,6 +106,35 @@ recorded endpoint hover and keyboard values, and desktop/mobile layouts.
 Four colors also rendered without JavaScript; a 100-year synthetic check found
 100 distinct RGB values. Both charts were visually inspected with synthetic
 data; CSP remains enforced.
+
+## Owner Power hover and annual-goal refinements
+
+Power now opens immediately on pointer hover and remains open across the
+trigger and flyout. Click, keyboard, touch, outside dismissal, Escape and the
+native no-JavaScript disclosure remain available.
+
+The goal editor saves its visible year and target together, with explicit or
+inherited state updated for the selected year. The clear action identifies and
+targets its selected explicit year. Without JavaScript, the loaded state and
+clear button identify their year and the target must be entered before saving.
+Annual History includes explicit goal-only years with dashes for unavailable
+mileage and achievement; it does not add inherited-only future years.
+
+Focused verification passed 26 mileage, goal, calendar and Home-chart tests,
+and 180 synthetic browser navigation checks across desktop and narrow
+viewports. Synthetic browser checks also covered goal changes, reload,
+historical and future history rows, inheritance, validation, clearing and
+no-JavaScript saves. A separate writable copy of the Dev review snapshot
+confirmed historical and next-year saves after reload and unchanged earlier
+goals. The previous 2027 goal was present in the original review snapshot,
+which was not modified by these checks. Pylance and JavaScript syntax checks
+passed.
+
+The reported year-end failure predates MILE-01: at `a16f203`, the existing
+test unconditionally expected weekly pace, while `needed_weekly` returned
+`None` on December 31 with remaining mileage and Home rendered “Year ended;
+weekly goal pace unavailable.” The existing year-end goal-state test passes;
+no unrelated goal logic or test expectation was changed.
 
 ## Gates and limitations
 

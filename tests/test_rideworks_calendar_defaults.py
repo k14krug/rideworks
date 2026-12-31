@@ -93,7 +93,7 @@ class CalendarDefaultsTests(unittest.TestCase):
                     training=payload(self.app.get('/training-state?'+urlencode({'tz':zone}))[2].decode(),'training-state-data')
                     self.assertEqual(home['today'],expected);self.assertEqual(plan['today'],expected)
                     self.assertEqual(training['today'],expected)
-                    self.assertIn('goal · '+expected[:4],self.app.get('/mileage?'+urlencode({'tz':zone}))[2].decode())
+                    self.assertIn('Goal for '+expected[:4]+':',self.app.get('/mileage?'+urlencode({'tz':zone}))[2].decode())
 
     def test_missing_zone_uses_la_filter_day_without_changing_source_instants(self):
         with Store(self.root) as store:

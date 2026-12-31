@@ -103,6 +103,34 @@
       }
     });
   }
+  const goalForm = document.getElementById('annual-goal-form');
+  if (goalForm) {
+    const saved = JSON.parse(document.getElementById('annual-goals-data').textContent);
+    const goalYear = goalForm.elements.namedItem('year');
+    const target = goalForm.elements.namedItem('target_miles');
+    const state = document.getElementById('annual-goal-state');
+    const clear = document.getElementById('clear-annual-goal');
+    const showGoal = () => {
+      if (!/^[0-9]{1,4}$/.test(goalYear.value) || !goalYear.checkValidity()) {
+        state.textContent = 'Enter a valid goal year.';
+        target.value = '';
+        clear.hidden = true;
+        return;
+      }
+      const year = Number(goalYear.value);
+      const goal = saved.find(item => item.year <= year);
+      const explicit = goal && goal.year === year;
+      state.textContent = `Goal for ${year}: ` + (goal ?
+        `Target: ${goal.target_miles} mi · ${explicit ? 'explicitly saved' : `inherited from ${goal.year}`}` :
+        'No annual target set.');
+      target.value = explicit ? goal.target_miles : '';
+      clear.hidden = !explicit;
+      clear.elements.namedItem('year').value = year;
+      clear.querySelector('button').textContent = `Clear explicit goal for ${year}`;
+    };
+    goalYear.addEventListener('input', showGoal);
+    showGoal();
+  }
 })();
 
 {

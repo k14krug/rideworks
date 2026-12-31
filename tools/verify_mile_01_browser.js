@@ -118,15 +118,34 @@ async page => {
   await page.locator(`input[name="years"][value="${year-4}"]`).check();
   await page.getByRole('button', {name:'Update chart'}).click();
   check((await page.locator('.mileage-history').innerText()).includes(String(year-4)), 'all recorded years in table');
+  const historyRow = y => page.locator('.mileage-history tr').filter({has:page.getByRole('rowheader', {name:String(y), exact:true})});
+  check((await historyRow(year+1).locator('td').allTextContents()).join('|') === '—|3000 mi|—', 'saved future goal shown without mileage');
+  check(await historyRow(year+2).count() === 0, 'arbitrary future year omitted');
   await page.locator('#goal-year').fill(String(year+1));
-  await page.getByRole('button', {name:'Choose year'}).click();
   check((await page.locator('#annual-goal-state').innerText()).includes('3000 mi'), 'next-year explicit goal');
+  check(await page.locator('#target-miles').inputValue() === '3000', 'loaded explicit target');
   await page.locator('#target-miles').fill('3200');
   await page.getByRole('button', {name:'Save annual goal'}).click();
+  await page.reload();
   check((await page.locator('#annual-goal-state').innerText()).includes('3200 mi'), 'next-year save');
+  check((await historyRow(year+1).locator('td').allTextContents()).join('|') === '—|3200 mi|—', 'next-year save persists in history');
+  await page.locator('#goal-year').fill(String(year-4));
+  check((await page.locator('#annual-goal-state').innerText()).includes('No annual target set'), 'historical unset state');
+  check(await page.locator('#target-miles').inputValue() === '', 'changing years does not reuse an old target');
+  await page.locator('#target-miles').fill('1750');
+  await page.getByRole('button', {name:'Save annual goal'}).click();
+  await page.reload();
+  check((await historyRow(year-4).locator('td').allTextContents())[1] === '1750 mi', 'historical save persists in history');
+  await page.locator('#goal-year').fill(String(year-5));
+  check((await page.locator('#annual-goal-state').innerText()).includes('No annual target set'), 'historical save did not affect earlier year');
   await page.locator('#goal-year').fill(String(year));
-  await page.getByRole('button', {name:'Choose year'}).click();
   check((await page.locator('#annual-goal-state').innerText()).includes(`inherited from ${year-2}`), 'future save did not alter current goal');
+  await page.locator('#goal-year').fill(String(year-4));
+  check((await page.getByRole('button', {name:`Clear explicit goal for ${year-4}`}).count()) === 1, 'clear follows visible year');
+  await page.getByRole('button', {name:`Clear explicit goal for ${year-4}`}).click();
+  check((await page.locator('#annual-goal-state').innerText()).includes('No annual target set'), 'clear applies to selected year');
+  check((await historyRow(year+1).locator('td').allTextContents())[1] === '3200 mi', 'clearing historical year preserves future goal');
+  await page.locator('#goal-year').fill(String(year));
   await page.locator('#target-miles').fill('0');
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith('/mileage/goal') && response.status() === 400),
@@ -166,6 +185,18 @@ async page => {
   await blocked.getByRole('button', {name:'Update chart'}).click();
   check((await blocked.locator('#mileage-selection-notice').innerText()).includes('could not be saved'), 'storage failure reported');
   await blocked.close();
+  const noJs = await page.context().browser().newContext({javaScriptEnabled:false});
+  const fallback = await noJs.newPage();
+  await fallback.goto(base + `/mileage?tz=UTC&goal_year=${year-2}`);
+  check((await fallback.locator('#annual-goal-state').innerText()).includes(`Goal for ${year-2}:`), 'no-JavaScript state names loaded year');
+  check(await fallback.locator('#target-miles').inputValue() === '', 'no-JavaScript form does not reuse loaded target');
+  await fallback.locator('#goal-year').fill(String(year+1));
+  await fallback.locator('#target-miles').fill('3250');
+  await fallback.getByRole('button', {name:'Save annual goal'}).click();
+  check((await fallback.locator('#annual-goal-state').innerText()).includes(`Goal for ${year+1}: Target: 3250 mi`), 'no-JavaScript save uses visible year');
+  await fallback.getByRole('button', {name:`Clear explicit goal for ${year+1}`}).click();
+  check((await fallback.locator('#annual-goal-state').innerText()).includes(`inherited from ${year}`), 'no-JavaScript clear applies to its labeled year');
+  await noJs.close();
   check(errors.length === 0, 'browser errors: ' + errors.join(', '));
   return {years:true, persistence:true, inheritance:true, editor:true, validation:true, widths:[1920,1440,390,320]};
 }

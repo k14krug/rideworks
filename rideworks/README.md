@@ -881,7 +881,8 @@ opens Home. Old root browser-filter bookmarks redirect to the matching
 `/activities` query.
 
 The **Power** navigation opens a flyout for **20-Minute History** and
-**Power Curve**. Select a view or press Escape to close it.
+**Power Curve** on desktop hover or by click, keyboard or touch. Select a view
+or press Escape to close it.
 
 Open **Mileage by Year** at `/mileage` to compare recorded annual totals and set,
 update or clear explicit annual cycling mileage goals for historical years, the
@@ -889,8 +890,11 @@ current year or next year. Targets are positive, at most 100,000 miles. A year
 without an explicit target inherits the most recent earlier explicit goal; a
 future target is never used. The page labels inherited goals and their source
 year. Inheritance is calculated on read and does not create stored goals. With
-no earlier target, the goal is unset. Goal changes retain the existing
-POST/origin/action-nonce protections and atomic writes.
+no earlier target, the goal is unset. The editor saves the displayed year and
+target together. Annual History also shows explicitly configured years without
+recorded mileage, with unavailable mileage and achievement shown as dashes.
+Goal changes retain the existing POST/origin/action-nonce protections and atomic
+writes.
 Comparison-year choices persist in the current browser across visits and
 restarts. An explicit comparison URL displays its own selection without
 replacing the saved choice; unavailable browser storage is reported.

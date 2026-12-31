@@ -32,6 +32,11 @@ if (powerNavigation) {
   };
 
   powerNavigation.addEventListener('toggle', position);
+  trigger.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch' || powerNavigation.open) return;
+    powerNavigation.open = true;
+    position();
+  });
   powerNavigation.addEventListener('pointerleave', event => {
     if (event.pointerType !== 'touch') close(true);
   });

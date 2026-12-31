@@ -341,6 +341,8 @@ class DashboardTests(TestCase):
         self.assertIn('5.0 mi recorded · some distances unavailable',html)
         self.assertIn('12.5%',html)
         self.assertIn('<th scope="row">2023</th>',html)
+        self.assertIn('<tr><th scope="row">2027</th><td>—</td><td>999 mi</td><td>—</td></tr>',html)
+        self.assertNotIn('<th scope="row">2028</th>',html)
         self.assertEqual(re.findall(r'class="home-annual-month"[^>]*>([^<]+)',html),
                          ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])
         self.assertIn('data-year="2023"',selected)
@@ -381,6 +383,14 @@ class DashboardTests(TestCase):
         self.assertEqual(annual_goal(self.store,year-2)['target_miles'],'300')
         self.assertEqual(effective_annual_goal(self.store,year)['target_miles'],'400')
         self.assertIsNone(annual_goal(self.store,year+2))
+        html=self.app.get('/mileage?tz=UTC')[2].decode()
+        form=html.split('<form id="annual-goal-form"',1)[1].split('</form>',1)[0]
+        self.assertIn('id="goal-year" type="number" name="year"',form)
+        self.assertIn('id="target-miles" name="target_miles"',form)
+        self.assertNotIn('type="hidden" name="year"',form)
+        self.assertNotIn('Choose year',html)
+        self.assertIn(f'<tr><th scope="row">{year+1}</th><td>—</td><td>600 mi</td><td>—</td></tr>',html)
+        self.assertNotIn(f'<th scope="row">{year+2}</th>',html)
         body=urlencode(dict(nonce=self.settings.nonce,tz='UTC',year=year-1,clear='1')).encode()
         self.assertEqual(self.settings.post('/mileage/goal',body,'http://127.0.0.1:8765')[0],303)
         self.assertEqual(effective_annual_goal(self.store,year)['target_miles'],'300')

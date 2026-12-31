@@ -8,7 +8,9 @@ async page => {
   const menu = () => group().locator('.nav-power-menu');
   const link = name => group().getByRole('link', {name, exact:true});
   const open = async () => {
-    if (!await group().evaluate(el => el.open)) await trigger().click();
+    if (!await group().evaluate(el => el.open)) {
+      await trigger().focus(); await page.keyboard.press('Enter');
+    }
     await menu().waitFor({state:'visible'});
     await page.waitForFunction(() => document.querySelector('.nav-power-menu').style.getPropertyValue('--power-menu-left'));
   };
@@ -31,6 +33,7 @@ async page => {
     for (const [path, name, shown, hidden] of [
       ['/performance','20-Minute History','#performance-history-mode','#power-curve-panel'],
       ['/performance?curve=1','Power Curve','#power-curve-panel','#performance-history-mode']]) {
+      await page.mouse.move(width - 2, 2);
       await page.goto(base + path);
       check(!await group().evaluate(el => el.open), 'menu starts closed');
       check(await group().locator('[aria-current=page]').textContent() === name, 'direct URL current view');
@@ -41,10 +44,10 @@ async page => {
         link:getComputedStyle(document.querySelector('nav[aria-label="Main"] a')).color
       }));
       check(style.trigger === style.link, 'Power uses normal link color');
-      await trigger().hover();
-      check(!await group().evaluate(el => el.open), 'hover does not open menu');
       const before = await page.locator('a[href="/training-state"]').evaluate(el => el.getBoundingClientRect().top + scrollY);
-      await open();
+      await trigger().hover();
+      check(await group().evaluate(el => el.open), 'hover immediately opens menu');
+      await menu().waitFor({state:'visible'});
       const after = await page.locator('a[href="/training-state"]').evaluate(el => el.getBoundingClientRect().top + scrollY);
       check(Math.abs(after-before) < 1, 'sidebar items stay stationary');
       const bounds = await menu().boundingBox(), anchor = await trigger().boundingBox();
@@ -61,10 +64,15 @@ async page => {
       await open();
       await trigger().click();
       check(!await group().evaluate(el => el.open), 'trigger toggles menu closed');
+      await trigger().click();
+      check(await group().evaluate(el => el.open), 'trigger click reopens menu');
+      await trigger().click();
+      check(!await group().evaluate(el => el.open), 'trigger click closes menu again');
     }
   }
 
   await page.setViewportSize({width:1440,height:900});
+  await page.mouse.move(1438, 2);
   await page.goto(base + '/');
   await trigger().focus(); await page.keyboard.press('Enter');
   check(await group().evaluate(el => el.open), 'keyboard opens menu');

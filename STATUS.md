@@ -4,7 +4,7 @@
 **Current task:** HOME-UI-09 — Shared six-month Home chart window.
 **State:** `ready_for_review`.
 **Branch:** `task/home-ui-09-shared-home-window`.
-**PR:** Draft to be opened.
+**PR:** #75 (draft).
 **Verification:** 76 focused tests passed; synthetic browser checks covered aligned labels and ranges, responsive layouts, Power interactions, and dedicated-page controls. Isolated Dev preview refreshed.
 **Next action:** Analyst technical review, then Owner review in Dev preview. No production deployment authorized.
 **Previous accepted task:** MILE-01 done; PR #74 merged as `7e2dccb`. No production deployment authorized.

@@ -880,6 +880,9 @@ at `/activities`; Activity Review URLs remain `/activities/<id>`. The brand link
 opens Home. Old root browser-filter bookmarks redirect to the matching
 `/activities` query.
 
+The **Power** navigation opens a flyout for **20-Minute History** and
+**Power Curve**. Select a view or press Escape to close it.
+
 Open **Mileage by Year** at `/mileage` to compare recorded annual totals and set,
 update or clear explicit annual cycling mileage goals for historical years, the
 current year or next year. Targets are positive, at most 100,000 miles. A year

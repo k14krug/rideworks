@@ -73,6 +73,23 @@ suite passed, including a full-year leap/common-year alignment check. Synthetic
 Chromium checks verified that the plot fills at least 90% of the card at 1440
 and 1920 px, and scrolls without page overflow at 390 and 320 px.
 
+## Owner sidebar and Power terminology refinements
+
+The sidebar now shows Mileage and opens Power views in a click-activated flyout.
+The Power section, Home card and related links and breadcrumb use consistent
+Power labels; existing URLs and calculations remain unchanged. The native
+disclosure remains available without JavaScript.
+
+The 17 directly affected Python tests passed. A synthetic Chromium run passed
+160 checks across desktop and narrow layouts, including pointer movement,
+outside dismissal, keyboard and touch, view switching, and no-JavaScript
+navigation. JavaScript syntax and Pylance syntax checks passed.
+
+A broader 53-test focused run had one unrelated date-sensitive failure:
+`test_goal_only_in_mileage_and_no_native_mileage_tooltips` expects a weekly pace
+on December 31, when the existing goal calculation correctly returns no
+remaining weekly pace. The other 52 tests passed. No goal logic was changed.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

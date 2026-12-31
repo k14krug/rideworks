@@ -182,7 +182,8 @@ class PerformanceChartTests(TestCase):
         self.assertNotIn('137 W',summary)
         self.assertIn('data-power-value="208 W · 10/10/26"',html)
         self.assertIn('href="/activities/a"',html)
-        self.assertIn('href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Performance',html)
+        self.assertIn('<h2>20-Minute Power</h2>',html)
+        self.assertIn('href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Power History',html)
         self.assertIn('href="/training-state">View Training State',html)
         self.assertLess(html.index('class="panel home-training'),html.index('class="panel home-performance'))
 

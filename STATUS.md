@@ -2,10 +2,10 @@
 
 **Product:** RideWorks.
 **Current task:** MILE-01 — Mileage by Year.
-**State:** `ready_for_review` — chart-width refinement verified; HARD Analyst review required.
+**State:** `ready_for_review` — sidebar and Power terminology refinements verified; HARD Analyst review required.
 **Branch:** `task/mile-01-mileage-by-year`.
 **PR:** #74 (draft).
-**Verification:** 699 full regression tests and 44 focused refinement tests passed; synthetic browser checks covered persistence, desktop chart width and mobile scrolling. See [MILE-01 report](reports/MILE-01/implementation.md).
+**Verification:** 17 focused UI tests and 160 synthetic browser checks passed. One unrelated year-end-sensitive test failed in a broader run; see [MILE-01 report](reports/MILE-01/implementation.md).
 **Next action:** Analyst technical review, then Owner running-Dev acceptance. No production deployment authorized.
 **Previous accepted task:** PERF-01 done; PR #73 merged as `a16f203`. No production deployment authorized.
 **Prior HUD task:** LIVE-01 discontinued by Owner; PR #71 closed unmerged. Do not resume without explicit Owner authorization.

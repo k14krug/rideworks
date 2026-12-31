@@ -33,7 +33,7 @@ def page(store, nonce, *, message='', draft=None):
     data = comparison(store)
     draft = draft or {}
     data['draft'] = {k: draft.get(k, '') for k in ('date', 'watts')}
-    content = f'''<header><div class="breadcrumb"><a href="/performance">Performance</a> / FTP History</div><h1>FTP History</h1><p>Compare dated FTP with 95% of each eligible ride’s best 20-minute power.</p></header>
+    content = f'''<header><div class="breadcrumb"><a href="/performance">Power</a> / FTP History</div><h1>FTP History</h1><p>Compare dated FTP with 95% of each eligible ride’s best 20-minute power.</p></header>
 <p>Dates use America/Los_Angeles. FTP unavailable means the comparison is unknown: a ride may predate the first setting, or its source timezone may leave the setting boundary uncertain. For an uncertain ride, choose and confirm the effective calendar date yourself; RideWorks will not infer an absolute ride time.</p>
 <p id="ftp-message" role="status">{escape(message)}</p>
 <section class="panel ftp-chart-panel" aria-label="FTP comparison">

@@ -273,7 +273,7 @@ class Settings:
                 if path == '/settings/power-curves/rebuild':
                     from .power_curve import rebuild_curves
                     result = rebuild_curves(store)
-                    self.notice = ('Power Curve update incomplete: source evidence changed during the build. Retry from Performance.'
+                    self.notice = ('Power Curve update incomplete: source evidence changed during the build. Retry from Power.'
                                    if result['status']=='incomplete' else
                                    f"Power curves updated: {result['computed']:,} computed · {result['reused']:,} current profiles retained.")
                     return self.redirect('/performance?curve=1')
@@ -328,7 +328,7 @@ class Settings:
             if path == '/settings/performance/rebuild':
                 self.notice = 'Performance update incomplete. Existing results were retained. Check local source availability and retry the Performance update.'
             elif path == '/settings/power-curves/rebuild':
-                self.notice = 'Power Curve update incomplete. Existing profiles were retained. Check local source availability and retry the update from Performance.'
+                self.notice = 'Power Curve update incomplete. Existing profiles were retained. Check local source availability and retry the update from Power.'
             else:
                 if isinstance(error, CheckRenewalError):
                     self.notice = error.user_message

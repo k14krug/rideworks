@@ -107,6 +107,7 @@ async page => {
         if (!await page.locator('#power-nav').evaluate(node => node.open)) await page.locator('#power-nav summary').click();
         await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'Power Curve',exact:true}).click();
         check(await page.locator('#power-curve-chart').isVisible(), 'full Performance Power Curve mode');
+        await page.locator('#power-nav summary').click();
         await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:'20-Minute History',exact:true}).click();
         check(await page.locator('#performance-history-mode').isVisible(), 'full Performance history mode');
       }

@@ -456,7 +456,7 @@ class DashboardTests(TestCase):
         self.assertIn('<h1>Home</h1>',self.app.get('/')[2].decode())
         self.assertEqual(self.app.get('/?home_tz=bad')[0],400)
         html=self.app.get('/?home_tz=UTC')[2].decode()
-        for heading in ('Training Overview','Fitness (42-day)','FTP','Last 7 days','90-day Power Bests','Mileage Progress','20-minute Performance'):
+        for heading in ('Training Overview','Fitness (42-day)','FTP','Last 7 days','90-day Power Bests','Mileage Progress','20-Minute Power'):
             self.assertIn(heading,html)
         self.assertIn('href="/activities"',html);self.assertIn('href="/" class="active"',html)
         self.assertIn('No cycling Activities yet.',html);self.assertIn('Unavailable',html)

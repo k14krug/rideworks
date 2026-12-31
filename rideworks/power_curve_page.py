@@ -31,7 +31,7 @@ def panel(store, nonce, *, activity_id=None, query='', visible=False):
     if data['pending']:
         pending = f'''<div class="curve-pending" role="status"><p>{data['pending']:,} new or changed activities await Power Curve update. Outdated profiles are unavailable.</p>
 <form method="post" data-settings-action action="/settings/power-curves/rebuild"><input type="hidden" name="nonce" value="{escape(nonce,quote=True)}"><button type="submit">Update power curves</button></form></div>'''
-    method_text = 'Elapsed windows require 90% observed non-pause coverage. Confirmed pauses contribute zero work; isolated missing seconds may be interpolated. Other unknown seconds contribute no work and may understate power. Performance 20-Minute History instead requires a continuous recorded window.'
+    method_text = 'Elapsed windows require 90% observed non-pause coverage. Confirmed pauses contribute zero work; isolated missing seconds may be interpolated. Other unknown seconds contribute no work and may understate power. 20-Minute History instead requires a continuous recorded window.'
     anchors_text = ('Exact anchors include every second through 30, the common approximately 7% duration grid, and the full elapsed ride duration. Off-grid ride endpoints are excluded from historical comparisons.' if activity else 'Period bests use exact common-grid anchors: every second through 30, then approximately 7% duration spacing plus familiar durations. Individual ride endpoints outside that grid are excluded. Curves end at supported anchors; recorded work and elapsed coverage are inspectable.')
     if activity:
         chart = '''<div class="elapsed-plot" id="elapsed-plot">
@@ -61,7 +61,7 @@ def panel(store, nonce, *, activity_id=None, query='', visible=False):
 <div class="curve-series"><div><i class="curve-swatch curve-b-swatch" aria-hidden="true"></i>{right}</div><p id="curve-b-bounds"></p></div></div>
 {chart}
 <details class="curve-method"><summary>Power Curve method &amp; coverage</summary><p>{method_text} Outdoor power, CSV/summary watts and estimated stress do not create curves. File watt evidence takes precedence over validated high-resolution, full-length API fallback. Competing supported file sources are ambiguous at that duration.</p>
-<p>{anchors_text} Ties use the earliest source window, then earliest contributing activity start and Activity ID. Period membership is [start, end), in absolute time; Performance calendar bounds use the selected timezone. Activity rolling periods use calendar subtraction in UTC. Undated/unknown-zone activities cannot establish period membership.</p>
+<p>{anchors_text} Ties use the earliest source window, then earliest contributing activity start and Activity ID. Period membership is [start, end), in absolute time; Power calendar bounds use the selected timezone. Activity rolling periods use calendar subtraction in UTC. Undated/unknown-zone activities cannot establish period membership.</p>
 <p>Method: {data['method']} · Grid: {data['grid']}. Profiles use retained source observations and update through normal sync or the explicit update above. No raw source calculation occurs when inspecting or changing periods.</p></details>
 <noscript>Enable JavaScript to inspect the Power Curve. Stored source evidence and the existing 20-minute results remain available.</noscript>
 <script type="application/json" id="power-curve-data">{payload}</script><script src="/static/{script}" defer></script></section>'''

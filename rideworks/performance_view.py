@@ -6,8 +6,13 @@ An unknown-zone Activity date cannot establish membership in a clock window;
 that result remains in source-dated period views and lifetime evidence, explicitly.
 """
 from calendar import monthrange
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 import heapq
+from math import ceil, floor
+from zoneinfo import ZoneInfo
+
+
+PERFORMANCE_ZONE = ZoneInfo('America/Los_Angeles')
 
 
 def _stamp(point):
@@ -23,6 +28,92 @@ def months_before(stamp, count):
 
 def strongest(points, indexes):
     return min(indexes, key=lambda i: (-points[i]['average_watts'], points[i]['date_key'], points[i]['activity_id']), default=None)
+
+
+def power_domain(values):
+    """Return a padded, readable domain for visible trend values."""
+    if not values:
+        return dict(low=0, high=10, step=5)
+    low, high = min(values), max(values)
+    padding = max(5, (high - low) * .1)
+    step = max(5, ceil((high - low + 2 * padding) / 25) * 5)
+    bottom = max(0, floor((low - padding) / step) * step)
+    top = max(bottom + step, ceil((high + padding) / step) * step)
+    return dict(low=bottom, high=top, step=step)
+
+
+def peak_trend(points, *, start, as_of):
+    """Monthly-winner-preserving ceiling on the LA calendar chart axis."""
+    if as_of.tzinfo is None or (start is not None and start.tzinfo is None):
+        raise ValueError('Performance range boundaries require established timezones')
+    start_day = start.astimezone(PERFORMANCE_ZONE).date() if start else None
+    end_day = as_of.astimezone(PERFORMANCE_ZONE).date()
+    candidates = []
+    for index, point in enumerate(points):
+        if point['absolute_time']:
+            stamp = datetime.fromisoformat(point['start_time'])
+            if stamp > as_of or (start is not None and stamp < start):
+                continue
+            day = stamp.astimezone(PERFORMANCE_ZONE).date()
+        else:
+            day = date.fromisoformat(point['date_day'])
+            if day > end_day or (start_day is not None and day < start_day):
+                continue
+            # Noon is a chart coordinate only, never the source ride time.
+            stamp = datetime.combine(day, time(12), PERFORMANCE_ZONE)
+        candidates.append(dict(index=index, coordinate=stamp.timestamp() * 1000,
+                               month=day.strftime('%Y-%m')))
+    candidates.sort(key=lambda item: (item['coordinate'], points[item['index']]['date_key'],
+                                      points[item['index']]['activity_id']))
+    by_month = {}
+    for item in candidates:
+        by_month.setdefault(item['month'], []).append(item)
+    winners = []
+    for month, items in sorted(by_month.items()):
+        index = strongest(points, [item['index'] for item in items])
+        winner = next(item for item in items if item['index'] == index)
+        winners.append(winner | dict(monthly=True))
+
+    def ordinal(month):
+        return int(month[:4]) * 12 + int(month[5:])
+
+    def ceiling(left, right):
+        between = [item for item in candidates
+                   if left['coordinate'] < item['coordinate'] < right['coordinate']]
+        # At coincident coordinates only the strongest can exceed a segment.
+        unique = {}
+        for item in between:
+            x = item['coordinate']
+            previous = unique.get(x)
+            if previous is None or strongest(points, [previous['index'], item['index']]) == item['index']:
+                unique[x] = item
+        stack = [left]
+        for item in [*unique.values(), right]:
+            while len(stack) >= 2:
+                a, b = stack[-2:]
+                cross = ((b['coordinate'] - a['coordinate']) *
+                         (points[item['index']]['average_watts'] - points[a['index']]['average_watts']) -
+                         (points[b['index']]['average_watts'] - points[a['index']]['average_watts']) *
+                         (item['coordinate'] - a['coordinate']))
+                if cross < 0:
+                    break
+                stack.pop()
+            stack.append(item)
+        return stack
+
+    segments = []
+    for winner in winners:
+        if not segments or ordinal(winner['month']) != ordinal(segments[-1][-1]['month']) + 1:
+            segments.append([winner])
+        else:
+            segments[-1].extend(ceiling(segments[-1][-1], winner)[1:])
+    values = [points[item['index']]['average_watts'] for segment in segments for item in segment]
+    minimum = min([start.timestamp() * 1000 if start else as_of.timestamp() * 1000] +
+                  [item['coordinate'] for item in candidates])
+    maximum = max([as_of.timestamp() * 1000] + [item['coordinate'] for item in candidates])
+    return dict(visible=[item['index'] for item in candidates],
+                coordinates={str(item['index']): item['coordinate'] for item in candidates}, segments=segments,
+                minimum=minimum, maximum=maximum, domain=power_domain(values))
 
 
 def performance_view(points, *, as_of=None):

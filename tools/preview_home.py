@@ -11,6 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from rideworks.goals import set_annual_goal
 from rideworks.performance import rebuild_performance
+from rideworks.performance_view import months_before
 from rideworks.power_curve import rebuild_curves
 from rideworks.store import Store
 from rideworks.strava_api import apply_observations, normalize
@@ -21,6 +22,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data-dir',type=Path,required=True)
     p.add_argument('--long-facts',action='store_true',help='Stress wrapping with generated long contributor names and a large mileage value.')
+    p.add_argument('--perf-01-peaks',action='store_true',help='Add synthetic monthly and intermediate Peak trend rides.')
     a=p.parse_args()
     if (a.data_dir/'rideworks.sqlite3').exists():p.error('Use a new empty preview store.')
     subprocess.run([sys.executable,str(ROOT/'tools/preview_activity_review.py'),'--data-dir',str(a.data_dir)],check=True)
@@ -44,6 +46,19 @@ def main():
             apply_observations(store,long_rows,999,int(now.timestamp()))
             # Bind the generated streams to their new summary observations.
             for identity,payload in streams:persist(store,identity,payload)
+        if a.perf_01_peaks:
+            first = months_before(now,3).replace(day=2,hour=18)
+            for identity,stamp,watts in [
+                (301,first,300),(302,first.replace(day=25),290),
+                (303,months_before(now,2).replace(day=20,hour=18),200),
+                (304,months_before(now,1).replace(day=15,hour=18),300),
+            ]:
+                values=normalize(dict(id=identity,name=f'Synthetic peak {identity}',type='Ride',
+                    sport_type='VirtualRide',start_date=stamp.isoformat(),elapsed_time=1200,
+                    moving_time=1200,device_watts=True,distance=5000,average_watts=watts))
+                apply_observations(store,[values],999,int(now.timestamp()))
+                stream=lambda values:dict(data=values,original_size=len(values),resolution='high',series_type='time')
+                persist(store,identity,dict(time=stream(list(range(1201))),watts=stream([watts]*1201)))
         set_annual_goal(store,now.year,'2200')
         rebuild_performance(store);rebuild_curves(store)
     print('Synthetic Home preview created; no personal source data used.')

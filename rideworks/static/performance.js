@@ -7,12 +7,16 @@
   if (!points.length) return;
   const $ = id => document.getElementById(id), ns = 'http://www.w3.org/2000/svg';
   const asOf = Date.parse(view.as_of);
-  // Unknown source days have calendar coordinates, never an inferred instant.
-  const dates = points.map(p => Date.parse(p.absolute_time ? p.start_time : p.date_key + 'Z'));
+  // Date-only coordinates are for plotting, not inferred ride instants.
+  const coordinates = view.peak_ranges.all.coordinates;
+  const dates = points.map((p, i) => coordinates[i] ?? Date.parse(p.absolute_time ? p.start_time : p.date_key + 'Z'));
   const localDate = (p, clock = true) => p.absolute_time
     ? new Intl.DateTimeFormat(undefined, {year:'numeric', month:'short', day:'numeric',
       ...(clock ? {hour:'numeric', minute:'2-digit'} : {})}).format(new Date(p.start_time))
-    : (clock ? p.start_time.replace('T', ' ') : p.date_day) + ' · timezone unknown';
+    : p.date_day + ' · timezone unknown';
+  const hoverDate = p => p.absolute_time
+    ? new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', year:'2-digit', month:'2-digit', day:'2-digit'}).format(new Date(p.start_time))
+    : p.date_day.slice(5, 7) + '/' + p.date_day.slice(8, 10) + '/' + p.date_day.slice(2, 4);
   function period(p) {
     const date = p.absolute_time ? new Date(p.start_time) : null;
     const year = date ? date.getFullYear() : Number(p.date_day.slice(0, 4));
@@ -21,10 +25,10 @@
   }
   const periodLabel = key => key.length === 4 ? key : new Intl.DateTimeFormat(undefined, {month:'short', year:'numeric'}).format(new Date(Number(key.slice(0,4)), Number(key.slice(5,7))-1, 15));
   const query = new URLSearchParams(location.search);
-  let aggregation = ['rolling','monthly','yearly'].includes(query.get('view')) ? query.get('view') : 'rolling';
+  let aggregation = ['peak','rolling','monthly','yearly'].includes(query.get('view')) ? query.get('view') : 'peak';
   let range = ['3mo','6mo','1yr','3yr','all'].includes(query.get('range')) ? query.get('range') : '1yr';
   let rides = query.get('rides') === '1', pageNumber = 0;
-  let visible = [], series = [], peaks = [], primaryTargets = [], targets = [], selected = null, geometry, marker;
+  let visible = [], series = [], peaks = [], peakSegments = [], primaryTargets = [], targets = [], selected = null, geometry, marker;
   const make = (tag, attrs, text) => {
     const node = document.createElementNS(ns, tag);
     Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
@@ -39,21 +43,31 @@
     url.searchParams.delete('mode'); url.searchParams.set('view', aggregation); url.searchParams.set('range', range); url.searchParams.set('rides', rides ? '1' : '0');
     history.replaceState(null, '', url);
   };
+  function positionMarker(target) {
+    if (!marker || !geometry) return;
+    if (target?.index === null || target?.index === undefined) {
+      marker.setAttribute('visibility', 'hidden'); return;
+    }
+    marker.setAttribute('visibility', 'visible');
+    marker.setAttribute('cx', geometry.x(target.time));
+    marker.setAttribute('cy', geometry.y(points[target.index].average_watts));
+  }
   function inspect(target) {
     selected = target;
     const index = target?.index, p = index === null || index === undefined ? null : points[index];
     $('performance-readout').dataset.pointIndex = p ? index : '';
     $('performance-selection-label').textContent = target?.kind === 'trend'
       ? '42-day best at ' + new Intl.DateTimeFormat(undefined, {year:'numeric',month:'short',day:'numeric'}).format(target.time)
-      : target?.kind === 'peak' ? (aggregation === 'monthly' ? 'Monthly' : 'Yearly') + ' best · ' + periodLabel(target.label) + ' · within range' : 'Eligible ride result';
+      : target?.kind === 'peak' ? (aggregation === 'monthly' ? 'Monthly' : 'Yearly') + ' best · ' + periodLabel(target.label) + ' · within range'
+      : target?.kind === 'ceiling' ? (target.monthly ? 'Monthly best' : 'Intermediate peak') + ' · ' + periodLabel(target.label) : 'Eligible ride result';
     $('performance-point-context').replaceChildren();
     if (!p) {
       $('performance-date').textContent = '';
       $('performance-activity').textContent = aggregation === 'rolling' ? 'No qualifying result in this 42-day window' : 'No qualifying result in this range';
       $('performance-activity').removeAttribute('href'); $('performance-watts').textContent = 'Unavailable';
-      if (marker) marker.setAttribute('visibility', 'hidden'); return;
+      positionMarker(null); return;
     }
-    $('performance-date').dateTime = p.start_time; $('performance-date').textContent = localDate(p);
+    $('performance-date').dateTime = p.absolute_time ? p.start_time : p.date_day; $('performance-date').textContent = localDate(p);
     $('performance-activity').textContent = p.title; $('performance-activity').href = '/activities/' + p.activity_id;
     $('performance-watts').textContent = p.rounded_watts + ' W';
     const sourceValues = p.api_evidence
@@ -70,11 +84,7 @@
       const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label; dd.textContent = value; div.append(dt, dd); $('performance-point-context').append(div);
     });
-    if (marker && geometry) {
-      marker.setAttribute('visibility', 'visible');
-      marker.setAttribute('cx', geometry.x(target.time));
-      marker.setAttribute('cy', geometry.y(p.average_watts));
-    }
+    positionMarker(target);
   }
   function evidenceTable() {
     const ordered = [...visible].reverse(), pages = Math.max(1, Math.ceil(ordered.length / 30));
@@ -83,7 +93,7 @@
     ordered.slice(pageNumber * 30, (pageNumber + 1) * 30).forEach(i => {
       const p = points[i], tr = document.createElement('tr'); tr.dataset.pointIndex = i;
       const dateCell = document.createElement('td'), titleCell = document.createElement('td'), wattCell = document.createElement('td');
-      const time = document.createElement('time'); time.dateTime = p.start_time; time.textContent = localDate(p, false); dateCell.append(time);
+      const time = document.createElement('time'); time.dateTime = p.absolute_time ? p.start_time : p.date_day; time.textContent = localDate(p, false); dateCell.append(time);
       const a = document.createElement('a'); a.href = '/activities/' + p.activity_id; a.textContent = p.title; titleCell.append(a);
       wattCell.textContent = p.rounded_watts + ' W'; tr.append(dateCell, titleCell, wattCell); body.append(tr);
     });
@@ -92,14 +102,15 @@
     $('performance-rides-prev').disabled = pageNumber === 0; $('performance-rides-next').disabled = pageNumber === pages - 1;
   }
   function prepare() {
-    const minimum = range === 'all' ? Math.min(...dates, asOf) : Date.parse(view.range_starts[range]);
-    visible = points.map((_, i) => i).filter(i => dates[i] >= minimum && dates[i] <= asOf);
+    const peak = view.peak_ranges[range];
+    const minimum = range === 'all' ? peak.minimum : Date.parse(view.range_starts[range]);
+    visible = peak.visible;
     const before = view.rolling.filter(s => Date.parse(s.at) <= minimum).at(-1);
     series = [{time:minimum, index:before?.index ?? null, kind:'trend'}];
     view.rolling.forEach(s => {const time = Date.parse(s.at); if (time > minimum && time <= asOf) series.push({time, index:s.index, kind:'trend'});});
     series.push({time:asOf, index:series.at(-1).index, kind:'trend'});
     const groups = new Map();
-    if (aggregation !== 'rolling') {
+    if (aggregation === 'monthly' || aggregation === 'yearly') {
       visible.forEach(i => {
         const key = period(points[i]);
         if (!groups.has(key)) groups.set(key, []);
@@ -110,31 +121,50 @@
       const index = best(indexes);
       return {index, label, time:dates[index], kind:'peak'};
     });
+    peakSegments = peak.segments.map(segment => segment.map(vertex => ({
+      index:vertex.index, label:vertex.month, time:vertex.coordinate, monthly:!!vertex.monthly, kind:'ceiling'
+    })));
+    if (aggregation === 'peak') peaks = peakSegments.flat();
     primaryTargets = aggregation === 'rolling' ? series.filter(s => s.index !== null) : peaks;
     targets = rides ? visible.map(i => ({index:i, time:dates[i], kind:'ride'})) : primaryTargets;
     svg.dataset.view = aggregation; svg.dataset.range = range; svg.dataset.visibleRides = visible.length;
-    $('performance-chart-title').textContent = {rolling:'Rolling 42-day best', monthly:'Monthly best', yearly:'Yearly best'}[aggregation];
+    $('performance-chart-title').textContent = {peak:'Peak trend', rolling:'Rolling 42-day best', monthly:'Monthly best', yearly:'Yearly best'}[aggregation];
     $('performance-chart-caption').textContent = aggregation === 'rolling'
       ? 'Strongest qualifying ride in each trailing 42-day window'
+      : aggregation === 'peak' ? 'Monthly bests and stronger intermediate efforts'
       : 'Strongest qualifying ride in each displayed calendar ' + (aggregation === 'monthly' ? 'month' : 'year') + ' within this range';
     document.querySelectorAll('[data-view]').forEach(b => {
       if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.dataset.view === aggregation);
     });
-    document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === range));
+    document.querySelectorAll('.performance-ranges [data-range]').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === range));
     document.querySelectorAll('[data-evidence]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.evidence === 'rides') === rides));
     $('performance-visible-count').textContent = visible.length.toLocaleString() + ' eligible rides in range';
-    evidenceTable(); return {minimum, maximum:asOf};
+    evidenceTable(); return {minimum:peak.minimum, maximum:peak.maximum};
   }
   function draw(reset = false) {
     const bounds = prepare(); svg.replaceChildren(); marker = null;
     const width = Math.max(260, svg.clientWidth), height = 310, left = 44, right = width - 18, top = 18, bottom = height - 34;
     const chartIndexes = [...primaryTargets.map(p => p.index), ...(rides ? visible : [])];
-    const maxPower = Math.max(0, ...chartIndexes.map(i => points[i].average_watts));
-    const step = Math.max(10, Math.ceil(maxPower / 50) * 10), ceiling = Math.max(step, Math.ceil(maxPower / step) * step);
+    const values = chartIndexes.map(i => points[i].average_watts);
+    const maxPower = Math.max(0, ...values);
+    let low, high, step;
+    if (rides) {
+      low = 0; step = Math.max(10, Math.ceil(maxPower / 50) * 10); high = Math.max(step, Math.ceil(maxPower / step) * step);
+    } else if (aggregation === 'peak') {
+      ({low, high, step} = view.peak_ranges[range].domain);
+    } else if (values.length) {
+      const minPower = Math.min(...values), padding = Math.max(5, (maxPower - minPower) * .1);
+      step = Math.max(5, Math.ceil((maxPower - minPower + 2 * padding) / 25) * 5);
+      low = Math.max(0, Math.floor((minPower - padding) / step) * step);
+      high = Math.max(low + step, Math.ceil((maxPower + padding) / step) * step);
+    } else {
+      low = 0; high = 10; step = 5;
+    }
+    svg.dataset.yMin = low; svg.dataset.yMax = high;
     geometry = {x:time => left + (time - bounds.minimum) / Math.max(86400000,bounds.maximum - bounds.minimum) * (right - left),
-      y:power => bottom - power / ceiling * (bottom - top)};
+      y:power => bottom - (power - low) / (high - low) * (bottom - top)};
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`); make('text', {x:4,y:14}, 'W');
-    for (let power = 0; power <= ceiling; power += step) {
+    for (let power = low; power <= high; power += step) {
       const y = geometry.y(power); make('line', {x1:left,x2:right,y1:y,y2:y,class:'chart-grid'});
       make('text', {x:left - 8,y:y + 4,'text-anchor':'end'}, power);
     }
@@ -145,7 +175,15 @@
         new Intl.DateTimeFormat(undefined, {month:'short', year:range==='all'||range==='3yr'?'numeric':undefined}).format(time));
     }
     if (rides) visible.forEach(i => make('circle', {cx:geometry.x(dates[i]), cy:geometry.y(points[i].average_watts), r:2, class:'performance-point', 'data-point-index':i}));
-    if (aggregation !== 'rolling') {
+    if (aggregation === 'peak') {
+      let path = '';
+      peakSegments.forEach(segment => segment.forEach((p, i) => {
+        path += ` ${i ? 'L' : 'M'}${geometry.x(p.time)},${geometry.y(points[p.index].average_watts)}`;
+      }));
+      if (path) make('path', {d:path, class:'performance-period-line'});
+      peaks.forEach(p => make('circle', {cx:geometry.x(p.time), cy:geometry.y(points[p.index].average_watts), r:4,
+        class:'performance-period-best', 'data-point-index':p.index, 'data-period':p.label, 'data-monthly':p.monthly}));
+    } else if (aggregation !== 'rolling') {
       let path = '', previousPeriod = null;
       peaks.forEach(p => {
         const ordinal = aggregation === 'monthly'
@@ -170,11 +208,15 @@
     }
     marker=make('circle',{r:4,class:'performance-selected','pointer-events':'none'});
     $('performance-chart-empty').hidden=targets.length!==0;
+    $('performance-chart-empty').textContent = aggregation === 'rolling' && visible.length
+      ? 'No timed trend evidence in this period.'
+      : 'No eligible evidence in this period. Choose a longer range.';
     const previous=selected&&targets.find(t=>t.index===selected.index&&t.kind===selected.kind&&t.time===selected.time);
     inspect(!reset && previous ? previous : primaryTargets.at(-1) ?? targets.at(-1) ?? null);
   }
   function pointerTarget(event) {
-    const box=svg.getBoundingClientRect(),x=event.clientX-box.left,y=event.clientY-box.top;
+    const pointer=svg.createSVGPoint(); pointer.x=event.clientX; pointer.y=event.clientY;
+    const {x,y}=pointer.matrixTransform(svg.getScreenCTM().inverse());
     if(rides) {
       let nearest=null,distance=64;
       visible.forEach(i=>{const d=(geometry.x(dates[i])-x)**2+(geometry.y(points[i].average_watts)-y)**2;
@@ -185,11 +227,24 @@
     return series.filter(s=>geometry.x(s.time)<=x).at(-1)??series[0];
   }
   document.querySelectorAll('.performance-views [data-view]').forEach(b=>b.addEventListener('click',()=>{aggregation=b.dataset.view;saveState();draw(true);}));
-  document.querySelectorAll('[data-range]').forEach(b=>b.addEventListener('click',()=>{range=b.dataset.range;pageNumber=0;saveState();draw(true);}));
+  document.querySelectorAll('.performance-ranges [data-range]').forEach(b=>b.addEventListener('click',()=>{range=b.dataset.range;pageNumber=0;saveState();draw(true);}));
   document.querySelectorAll('[data-evidence]').forEach(b=>b.addEventListener('click',()=>{rides=b.dataset.evidence==='rides';saveState();draw(true);}));
   $('performance-rides-prev').addEventListener('click',()=>{pageNumber--;evidenceTable();});
   $('performance-rides-next').addEventListener('click',()=>{pageNumber++;evidenceTable();});
-  svg.addEventListener('pointermove',event=>inspect(pointerTarget(event)));
+  const tooltip = $('performance-tooltip');
+  const hideTooltip = () => { tooltip.hidden = true; positionMarker(selected); };
+  svg.addEventListener('pointermove',event=>{
+    const target = pointerTarget(event), point = points[target?.index];
+    if (!point) { hideTooltip(); return; }
+    positionMarker(target);
+    tooltip.textContent = point.rounded_watts + ' W · ' + hoverDate(point);
+    tooltip.hidden = false;
+    tooltip.style.left = Math.max(4, Math.min(event.clientX + 10, document.documentElement.clientWidth - tooltip.offsetWidth - 4)) + 'px';
+    tooltip.style.top = Math.max(4, Math.min(event.clientY - tooltip.offsetHeight - 10, innerHeight - tooltip.offsetHeight - 4)) + 'px';
+  });
+  svg.addEventListener('pointerleave',hideTooltip);
+  svg.addEventListener('pointercancel',hideTooltip);
+  svg.addEventListener('focus',()=>{document.querySelector('.performance-selection').hidden=false;});
   svg.addEventListener('click',event=>{inspect(pointerTarget(event));if($('performance-activity').hasAttribute('href'))location.href=$('performance-activity').href;});
   svg.addEventListener('keydown',event=>{
     if(event.key==='Enter'){event.preventDefault();if($('performance-activity').hasAttribute('href'))location.href=$('performance-activity').href;return;}

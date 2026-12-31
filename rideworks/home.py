@@ -1,5 +1,5 @@
 """Home presentation using the existing RideWorks shell and evidence boundary."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from calendar import month_abbr, monthrange
 from decimal import Decimal
 from html import escape
@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from .dashboard import dashboard
 from .goals import query_zone
-from .performance_view import months_before
+from .performance_view import PERFORMANCE_ZONE, months_before
 from .web import browser_time, detail_rows, duration, local_time, shell
 
 
@@ -249,37 +249,34 @@ def fitness_chart(data):
 
 
 def power_chart(performance, zone):
-    series = performance['rolling']
-    known = [s['point']['average_watts'] for s in series if s['point']]
-    if not known:
-        return '<p class="empty">No current eligible 20-minute results in this range.</p>'
-    start = datetime.fromisoformat(performance['range_start'])
-    end = datetime.fromisoformat(performance['range_end'])
-    span = (end-start).total_seconds()
-    low, high = max(0,min(known)-15), max(known)+15
-    x = lambda stamp:80+490*(datetime.fromisoformat(stamp)-start).total_seconds()/(span or 1)
-    y = lambda watts:156-120*(watts-low)/(high-low)
-    parts = []
-    path = ''
-    for i, step in enumerate(series):
-        point = step['point']
-        if point is None:
-            if path:
-                parts.append(f'<path class="home-power-line" d="{path}"/>'); path = ''
-            continue
-        px, py = x(step['at']), y(point['average_watts'])
-        until = x(series[i+1]['at']) if i+1 < len(series) else 570
-        path += f'{"L" if path else "M"}{px:.3f},{py:.3f} H{until:.3f} '
-        parts.append(f'<a href="/activities/{point["activity_id"]}"><circle class="home-power-point" data-activity-id="{point["activity_id"]}" data-at="{step["at"]}" cx="{px:.3f}" cy="{py:.3f}" r="3"><title>{point["rounded_watts"]} W · {escape(point["title"])}</title></circle></a>')
-    if path:
-        parts.append(f'<path class="home-power-line" d="{path}"/>')
-    current = performance['current']
-    description = 'Current rolling 42-day best unavailable; no eligible result in the current window.'
-    if current is not None:
-        description = f'Current rolling 42-day best: {current["rounded_watts"]} W as of {performance["range_end"]}.'
-        parts.append(f'<g class="home-chart-endpoint" data-at="{performance["range_end"]}" data-value="{current["average_watts"]}"><circle class="home-power-point" cx="570" cy="{y(current["average_watts"]):.3f}" r="4"/><text x="570" y="{y(current["average_watts"])-12:.3f}" text-anchor="end">{current["rounded_watts"]} W</text></g>')
-    return f'''<svg class="home-chart home-trend-chart" id="home-power-chart" viewBox="0 0 600 200" role="img" aria-labelledby="power-chart-title power-chart-desc" data-range-start="{performance['range_start']}" data-range-end="{performance['range_end']}"><title id="power-chart-title">20-minute rolling 42-day best over the past year, from current Performance history</title><desc id="power-chart-desc">{escape(description)} Gaps mean no eligible result.</desc>
-{trend_axes(start.astimezone(zone),end.astimezone(zone),low,high,12,4,years=True)}{''.join(parts)}</svg>'''+('' if current else '<p class="home-trend-note">Current 42-day best unavailable.</p>')
+    peak, points = performance['peak'], performance['points']
+    if not peak['segments']:
+        return '<p class="empty">No eligible 20-minute results in this range.</p>'
+    start = datetime.fromtimestamp(peak['minimum']/1000, timezone.utc)
+    end = datetime.fromtimestamp(peak['maximum']/1000, timezone.utc)
+    low, high = peak['domain']['low'], peak['domain']['high']
+    x = lambda coordinate: 80+490*(coordinate-peak['minimum'])/max(1,peak['maximum']-peak['minimum'])
+    y = lambda watts: 156-120*(watts-low)/(high-low)
+    paths, markers = [], []
+    for segment in peak['segments']:
+        path = ''
+        for vertex in segment:
+            point = points[vertex['index']]
+            px, py = x(vertex['coordinate']), y(point['average_watts'])
+            path += f'{"L" if path else "M"}{px:.3f},{py:.3f} '
+            if point['absolute_time']:
+                local_date = datetime.fromisoformat(point['start_time']).astimezone(PERFORMANCE_ZONE)
+                label_date = local_date.strftime('%b %d, %Y %H:%M %Z')
+            else:
+                local_date = date.fromisoformat(point['date_day'])
+                label_date = point['date_day'] + ' · timezone unknown'
+            label = f'{label_date} · {point["title"]} · {point["rounded_watts"]} W'
+            hover = f'{point["rounded_watts"]} W · {local_date.strftime("%m/%d/%y")}'
+            markers.append(f'''<a href="/activities/{escape(point['activity_id'], quote=True)}" class="home-power-vertex" data-point-index="{vertex['index']}" data-coordinate="{vertex['coordinate']}" data-power-value="{hover}" data-watts="{point['rounded_watts']}" aria-label="{escape(label, quote=True)}"><circle class="home-power-point" cx="{px:.3f}" cy="{py:.3f}" r="4"/></a>''')
+        paths.append(f'<path class="home-power-line" d="{path}"/>')
+    return f'''<svg class="home-chart home-trend-chart" id="home-power-chart" viewBox="0 0 600 200" role="group" aria-labelledby="power-chart-title power-chart-desc" data-range-start="{performance['range_start']}" data-range-end="{performance['range_end']}" data-y-min="{low}" data-y-max="{high}"><title id="power-chart-title">20-minute Peak trend over the past year</title><desc id="power-chart-desc">Monthly bests and intermediate peaks; missing months break the line.</desc>
+{trend_axes(start.astimezone(PERFORMANCE_ZONE),end.astimezone(PERFORMANCE_ZONE),low,high,12,4,years=True)}{''.join(paths)}{''.join(markers)}</svg>
+<output id="home-power-tooltip" class="home-mileage-tooltip" role="tooltip" hidden></output>'''
 
 
 def home_page(store, query='', *, cache_writes=None, strava_settings=None):
@@ -379,7 +376,7 @@ def _home_page(store, query='', *, cache_writes, strava_settings):
     compact['recent'] = [{k:r[k] for k in ('activity_id','title','activity_type','start_time','absolute_time','date_text','distance','duration','distance_source','duration_source','average_power','average_power_source')} for r in data['recent']]
     return shell('Home',f'''<div class="home-redesign"><header class="home-heading"><div><h1>Home</h1><p>{data['year']} cycling mileage · Virtual Ride + outdoor Ride</p></div>{sync}</header>
 <div class="home-lead">{overview}{advisor}</div>
-<div class="home-layout"><section class="panel home-recent"><div class="home-panel-heading"><h2>Recent Activities</h2><a href="/activities">View all Activities</a></div>{recent}</section><div class="home-companions">{training}<section class="panel home-performance home-trend"><div class="home-panel-heading"><h2>20-minute Performance</h2><a href="/performance">View Performance</a></div><p class="home-trend-subtitle">Best 20-minute power · Last 12 months</p>{power_chart(performance,zone)}<p class="home-trend-note">Rolling 42-day best · current Performance-v2 evidence. Gaps mean no eligible result.</p></section></div></div>
+<div class="home-layout"><section class="panel home-recent"><div class="home-panel-heading"><h2>Recent Activities</h2><a href="/activities">View all Activities</a></div>{recent}</section><div class="home-companions">{training}<section class="panel home-performance home-trend"><div class="home-panel-heading"><h2>20-minute Performance</h2><a href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Performance</a></div><p class="home-trend-subtitle">Peak trend · Last 12 months</p>{power_chart(performance,zone)}</section></div></div>
 <div class="home-progress-layout"><section class="panel home-mileage"><div class="home-panel-heading"><h2>Mileage Progress</h2><span>Last 12 weeks · miles</span></div>{weekly_chart(data['weekly_goal'])}<p class="home-mileage-legend"><span class="legend-actual">Bars = actual miles</span><span class="legend-needed">Line = needed average/week</span></p><p>Outlined current week is partial · actual Monday-through-today mileage.</p></section><section class="panel home-goal-progress"><h2>Mileage by Year</h2>{annual_chart}<div class="home-annual-goal">{progress}</div></section></div>
 <section class="panel home-supporting" aria-labelledby="home-supporting-title"><h2 id="home-supporting-title">Context &amp; supporting details</h2>{insight_panel}<details class="home-weekly-details"><summary>Weekly distances</summary><p>Monday–Sunday weeks; outlined current bar is actual Monday-through-today mileage. Needed pace uses remaining mileage and calendar days after each Sunday; current pace uses today. Required points apply to the goal year.</p><div class="home-evidence-table"><table><thead><tr><th>Week of</th><th>Actual mi</th><th>Needed mi/week</th><th>File</th><th>API</th><th>Missing</th></tr></thead><tbody>{week_rows}</tbody></table></div></details>
 <details class="home-diagnostics"><summary>Mileage evidence &amp; calendar boundaries</summary>{detail_rows(details)}<p>File-backed understood distance precedes current API summary distance. Unspecified CSV units are excluded. Known zero distance counts. Supported dates with unknown timezone use their source date; missing dates are excluded from period totals. Future Activities are excluded from totals. Weekly periods are local calendar buckets; YTD includes evidence through the as-of instant. Mileage is recalculated from retained source summaries. Needed weekly average is remaining goal mileage divided by remaining calendar days after today, times seven; it is arithmetic goal progress, not a training recommendation. Recent Avg Pwr prefers file session or a single TCX lap summary, then current API summary; CSV watts and raw streams are not used.</p></details></section>

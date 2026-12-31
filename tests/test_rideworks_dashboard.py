@@ -389,7 +389,7 @@ class DashboardTests(TestCase):
         for label in ('Date','Ride','Distance','Duration','Avg Pwr'):
             self.assertIn('data-label="'+label+'"',html)
         self.assertIn('Last sync:',html)
-        self.assertIn('No current eligible 20-minute results in this range.',html)
+        self.assertIn('No eligible 20-minute results in this range.',html)
         self.assertIn('Fitness (42-day) · Last 6 months',html)
         self.assertNotIn('Form at start of day',html)
         self.assertNotIn('home-redesign',self.app.get('/activities')[2].decode())

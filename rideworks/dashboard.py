@@ -6,7 +6,7 @@ from math import fsum
 from .goals import annual_goal, browser_zone
 from .history import presentation
 from .performance import performance_history
-from .performance_view import performance_view
+from .performance_view import peak_trend, performance_view
 from .recent_context import select_recent_context
 
 CYCLING = ('ride', 'virtual ride', 'cycling', 'biking')
@@ -174,6 +174,8 @@ def dashboard(store, zone_name, *, as_of=None):
     series = ([dict(at=start,index=seed['index'])] if seed else []) + [s for s in view['rolling'] if s['at'] > start]
     data['performance'] = dict(policy=history['policy'], method=history['method'], pending=history['pending'],
         **selected, range_start=start, range_end=view['as_of'],
+        points=history['points'],
+        peak=peak_trend(history['points'], start=datetime.fromisoformat(start), as_of=as_of),
         rolling=[dict(at=s['at'], point=history['points'][s['index']] if s['index'] is not None else None)
                  for s in series],
         recent=select_recent_context(history, selected['latest']['activity_id']) if selected['latest'] else None)

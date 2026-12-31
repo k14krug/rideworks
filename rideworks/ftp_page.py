@@ -33,7 +33,7 @@ def page(store, nonce, *, message='', draft=None):
     data = comparison(store)
     draft = draft or {}
     data['draft'] = {k: draft.get(k, '') for k in ('date', 'watts')}
-    content = f'''<header><div class="breadcrumb"><a href="/performance">Power</a> / FTP History</div><h1>FTP History</h1><p>Compare dated FTP with 95% of each eligible ride’s best 20-minute power.</p></header>
+    content = f'''<header><div class="breadcrumb"><span>Power</span> / FTP</div><h1>FTP</h1><p>Compare dated FTP with 95% of each eligible ride’s best 20-minute power.</p></header>
 <p>Dates use America/Los_Angeles. FTP unavailable means the comparison is unknown: a ride may predate the first setting, or its source timezone may leave the setting boundary uncertain. For an uncertain ride, choose and confirm the effective calendar date yourself; RideWorks will not infer an absolute ride time.</p>
 <p id="ftp-message" role="status">{escape(message)}</p>
 <section class="panel ftp-chart-panel" aria-label="FTP comparison">
@@ -50,4 +50,4 @@ def page(store, nonce, *, message='', draft=None):
 <section class="panel"><h2>Eligible ride results</h2><p>Use the list to select overlapping points. All categories can be inspected.</p><div class="ftp-table"><table><thead><tr><th>Date</th><th>Activity</th><th>95% best 20 min</th><th>Comparison</th><th>Action</th></tr></thead><tbody id="ftp-rides"></tbody></table></div><div class="ftp-controls"><button id="ftp-prev">Previous</button><span id="ftp-page"></span><button id="ftp-next">Next</button></div></section>
 <noscript>Enable JavaScript to inspect the graph and preview an FTP insertion.</noscript>
 <script id="ftp-data" type="application/json">{safe_json(data)}</script><script src="/static/ftp.js" defer></script>'''
-    return shell('FTP History', content, active='performance', page_class='ftp-page')
+    return shell('FTP', content, active='performance-ftp', page_class='ftp-page')

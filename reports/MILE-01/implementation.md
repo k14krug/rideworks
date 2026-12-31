@@ -151,9 +151,21 @@ zero/one/multiple rides, activity routes, drag, keyboard, touch, chart controls,
 dismissal and scrolling. Synthetic hover and choice presentation were visually
 inspected; JavaScript and Pylance syntax checks passed.
 
-The subsequently approved Power destinations and individual headings in the
-JIT have not yet been implemented. They are separate from this Training State
-refinement and remain open before MILE-01 closeout.
+The separately approved Power destinations and individual headings are
+addressed below.
+
+## Owner Power destinations and headings
+
+The Power flyout now links to 20-Minute History, Power Curve and FTP. Each
+destination has its own heading and browser title, including when switching
+between history and curve without a page reload or navigating back. The
+redundant FTP link on the 20-minute page was removed; FTP functionality, URLs
+and Home terminology are unchanged.
+
+The 19 focused navigation and FTP tests passed. Synthetic Chromium passed
+284 checks for all three destinations across desktop and narrow viewports,
+including hover, click, keyboard, touch, browser history and no-JavaScript
+navigation. JavaScript and Pylance syntax checks passed.
 
 ## Gates and limitations
 

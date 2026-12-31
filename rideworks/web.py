@@ -107,7 +107,7 @@ def shell(title, content, *, active='activities', page_class=''):
 <a href="/race-results"{nav_state('races')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v4c0 5-3 8-7 8S5 12 5 7ZM5 5H2v2c0 3 2 5 5 5m12-7h3v2c0 3-2 5-5 5M12 15v4m-4 2h8"/></svg>Race Results</a>
 <details id="power-nav" class="nav-power{' is-current' if active.startswith('performance') else ''}" role="group" aria-labelledby="power-nav-label">
 <summary class="nav-power-heading" id="power-nav-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M6 16l4-5 4 2 6-9"/></svg>Power<svg class="nav-power-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
-<div class="nav-power-menu"><a href="/performance"{nav_state('performance-history')} data-power-view="history">20-Minute History</a><a href="/performance?curve=1"{nav_state('performance-curve')} data-power-view="curve">Power Curve</a></div></details>
+<div class="nav-power-menu"><a href="/performance"{nav_state('performance-history')} data-power-view="history">20-Minute History</a><a href="/performance?curve=1"{nav_state('performance-curve')} data-power-view="curve">Power Curve</a><a href="/performance/ftp"{nav_state('performance-ftp')}>FTP</a></div></details>
 <a href="/training-state"{nav_state('training')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 14l4-3 4 5 4-10 4 4"/></svg>Training State</a>
 <a href="/plan"{nav_state('plan')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h3m2 3h3"/></svg>Plan</a>
 <a href="/settings"{nav_state('settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16M2 8h6m1 8h6m1-7h6"/></svg>Settings</a></nav></aside>
@@ -625,8 +625,9 @@ def performance_page(store, nonce='', query=''):
         notices.append(f"{view['unknown_timezones']:,} results have source dates with unknown timezones: available in period views, unavailable for exact timed-window summaries.")
     history_caption = f'20-minute power · {len(points):,} eligible ride results · Virtual Ride power evidence'
     caption = 'Power-duration best efforts · Trusted Virtual Ride power evidence' if curve_mode else history_caption
-    return shell('Power', f'''<header><h1>Power</h1><p class="performance-count" data-history-caption="{escape(history_caption, quote=True)}">{caption}</p></header>
-<p><a href="/performance/ftp">FTP History &amp; comparison</a></p><div id="performance-history-mode"{' hidden' if curve_mode else ''}>{chart}
+    title = 'Power Curve' if curve_mode else '20-Minute Power History'
+    return shell(title, f'''<header><h1 id="power-page-heading">{title}</h1><p class="performance-count" data-history-caption="{escape(history_caption, quote=True)}">{caption}</p></header>
+<div id="performance-history-mode"{' hidden' if curve_mode else ''}>{chart}
 <p class="performance-notice">{escape(' '.join(notices))}</p>
 <details class="panel performance-policy"><summary>Eligibility &amp; method</summary>
 <p>Virtual Ride file-backed power has precedence. When no file-backed power evidence exists, current Strava API time/watts streams may qualify if device watts are confirmed, both streams are high resolution and full length, and valid timing/power supports a complete window. Power presence alone does not establish measured origin. Outdoor Ride power remains excluded.</p>

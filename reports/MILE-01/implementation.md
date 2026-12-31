@@ -183,7 +183,7 @@ filtering and activity navigation. Pylance syntax and signature checks passed.
 
 ## Gates and limitations
 
-HARD Analyst technical review and subsequent Owner running-Dev acceptance
-remain. The chart intentionally labels source-history coverage as potentially
+The Owner reports Analyst technical acceptance and confirms Owner acceptance on
+2026-12-31. The chart intentionally labels source-history coverage as potentially
 incomplete; no live data changes, sync, schema migration or production
 deployment were performed.

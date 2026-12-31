@@ -17,11 +17,11 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### MILE-01 — Mileage by Year
 
-**Status:** in_progress — Owner-directed 2026-12-30; Analyst JIT committed.
+**Status:** done — Owner reports Analyst technical acceptance and confirms Owner acceptance on 2026-12-31.
 
 **Scope:** Dedicated annual mileage page, compact Home summary, relocated goal editor, and read-time inheritance of earlier configured goals.
 
-**Execution:** [JIT](docs/tasks/MILE-01.md); `/TASK MILE-01` only. HARD Analyst then Owner Dev acceptance. No production deployment authorized.
+**Execution:** [JIT](docs/tasks/MILE-01.md); `/TASK MILE-01` only. Analyst and Owner acceptance reported; no production deployment authorized.
 
 ---
 

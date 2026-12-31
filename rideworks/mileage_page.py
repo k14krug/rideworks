@@ -79,6 +79,7 @@ def mileage_page(store, zone, settings, query='', *, as_of=None):
 <section class="panel mileage-chart"><h2>Cumulative mileage by year</h2>
 <form method="get" class="mileage-years"><input type="hidden" name="tz" value="{escape(zone, quote=True)}">
 <input type="hidden" name="compare" value="1"><fieldset><legend>Compare years</legend>{choices}</fieldset><button type="submit">Update chart</button></form>
+<p id="mileage-selection-notice" role="status" hidden></p>
 <div class="mileage-chart-scroll">{chart}</div></section>
 <section class="panel mileage-history"><h2>Annual history</h2><p>Totals are recorded distances; missing source history is not proof of zero mileage.</p>
 <div class="performance-evidence-table"><table><thead><tr><th>Year</th><th>Mileage</th><th>Effective goal</th><th>Achieved</th></tr></thead><tbody>{table}</tbody></table></div></section>

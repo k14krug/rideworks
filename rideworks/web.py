@@ -659,7 +659,7 @@ class Application:
             if name in ASSETS:
                 return 200, ASSETS[name], (STATIC / name).read_bytes()
         key = 'home_tz' if path == '/' else 'plan_tz' if path == '/plan' or path.startswith('/activities/') else 'tz'
-        zone = query_zone(url.query, key)
+        zone = query_zone(url.query, key, max_num_fields=100 if path == '/mileage' else 20)
         curve_invalid = (path == '/performance' or path.startswith('/activities/')) and query_zone(url.query, 'curve_tz') is None
         if zone is None or curve_invalid:
             return 400, 'text/html', shell('Invalid timezone', '<h1>Invalid timezone</h1><p>Supply one valid timezone or omit the timezone parameter to use America/Los_Angeles.</p>').encode()

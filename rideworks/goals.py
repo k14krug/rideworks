@@ -27,9 +27,9 @@ def target_miles(text):
     return value
 
 
-def query_zone(query, key='tz'):
+def query_zone(query, key='tz', *, max_num_fields=20):
     try:
-        values = parse_qs(query, keep_blank_values=True, max_num_fields=20).get(key, [DEFAULT_TIMEZONE])
+        values = parse_qs(query, keep_blank_values=True, max_num_fields=max_num_fields).get(key, [DEFAULT_TIMEZONE])
         return browser_zone(values[0]) if len(values) == 1 else None
     except ValueError:
         return None

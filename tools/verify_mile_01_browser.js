@@ -5,6 +5,7 @@ async page => {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(base + '/');
+  await page.evaluate(() => localStorage.removeItem('rideworks.mileageComparisonYears'));
   const home = await page.evaluate(() => JSON.parse(document.querySelector('#dashboard-data').textContent));
   const year = home.year;
   check(home.effective_goal.inherited && home.effective_goal.year === year-2, 'Home inherits earlier goal');
@@ -25,8 +26,43 @@ async page => {
   check([year,year-1,year-2].every(y => initial.includes(y)), 'default comparison years');
   check(!initial.includes(year-4), 'older comparison starts unselected');
   await page.locator(`input[name="years"][value="${year-4}"]`).check();
+  await page.locator(`input[name="years"][value="${year-1}"]`).uncheck();
   await page.getByRole('button', {name:'Update chart'}).click();
   check((await paths()).includes(year-4), 'historical comparison selection');
+  check(!(await paths()).includes(year-1), 'unselected comparison removed');
+  await page.reload();
+  check((await paths()).includes(year-4) && !(await paths()).includes(year-1), 'selection survives reload');
+  await page.goto(base + '/');
+  await page.getByRole('link', {name:'View Mileage'}).click();
+  await page.waitForURL(/compare=1/);
+  check((await paths()).includes(year-4) && !(await paths()).includes(year-1), 'selection survives leaving page');
+  const second = await page.context().newPage();
+  await second.goto(base + '/mileage');
+  await second.waitForURL(/compare=1/);
+  check(await second.locator(`input[name="years"][value="${year-4}"]`).isChecked(), 'selection persists in another tab');
+  await second.close();
+  await page.goto(base + `/mileage?compare=1&years=${year-1}`);
+  check((await paths()).includes(year-1) && !(await paths()).includes(year-4), 'explicit comparison URL wins');
+  await page.goto(base + '/mileage');
+  await page.waitForURL(/compare=1/);
+  check((await paths()).includes(year-4) && !(await paths()).includes(year-1), 'explicit URL does not overwrite preference');
+  while (await page.locator('input[name="years"]:checked').count()) {
+    await page.locator('input[name="years"]:checked').first().uncheck();
+  }
+  await page.getByRole('button', {name:'Update chart'}).click();
+  await page.goto(base + '/mileage');
+  await page.waitForURL(/compare=1/);
+  check((await paths()).length === 0, 'empty selection persists');
+  await page.evaluate(y => localStorage.setItem('rideworks.mileageComparisonYears', JSON.stringify([String(y-4),'1900'])), year);
+  await page.goto(base + '/mileage');
+  await page.waitForURL(/compare=1/);
+  check((await page.locator('#mileage-selection-notice').innerText()).includes('no longer available'), 'unavailable saved years reported');
+  check((await paths()).includes(year-4), 'available saved years retained');
+  await page.evaluate(() => localStorage.setItem('rideworks.mileageComparisonYears', 'invalid'));
+  await page.goto(base + '/mileage');
+  check((await page.locator('#mileage-selection-notice').innerText()).includes('could not be read'), 'invalid saved selection reported');
+  await page.locator(`input[name="years"][value="${year-4}"]`).check();
+  await page.getByRole('button', {name:'Update chart'}).click();
   check((await page.locator('.mileage-history').innerText()).includes(String(year-4)), 'all recorded years in table');
   await page.locator('#goal-year').fill(String(year+1));
   await page.getByRole('button', {name:'Choose year'}).click();
@@ -57,6 +93,14 @@ async page => {
     }
     check(await page.locator('.mileage-chart-scroll').evaluate(n => n.scrollWidth >= n.clientWidth), 'chart scroll area');
   }
+  const blocked = await page.context().newPage();
+  await blocked.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('Blocked', 'SecurityError'); }});
+  });
+  await blocked.goto(base + `/mileage?compare=1&years=${year}`);
+  await blocked.getByRole('button', {name:'Update chart'}).click();
+  check((await blocked.locator('#mileage-selection-notice').innerText()).includes('could not be saved'), 'storage failure reported');
+  await blocked.close();
   check(errors.length === 0, 'browser errors: ' + errors.join(', '));
-  return {years:true, inheritance:true, editor:true, validation:true, widths:[1440,390,320]};
+  return {years:true, persistence:true, inheritance:true, editor:true, validation:true, widths:[1440,390,320]};
 }

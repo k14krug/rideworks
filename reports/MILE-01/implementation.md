@@ -50,6 +50,20 @@ npx --offline --yes --package @playwright/cli playwright-cli -s=mile01 run-code 
 npx --offline --yes --package @playwright/cli playwright-cli -s=mile01 close
 ```
 
+## Owner comparison-year refinement
+
+The chosen comparison years are saved locally in the current browser and
+restored when returning to Mileage by Year, including after a browser restart.
+Explicit comparison URLs retain precedence without overwriting the saved
+selection. Empty selections are retained; unavailable years and browser
+storage failures are reported. This adds no server-side preference or schema.
+
+The 44-test focused dashboard/calendar suite and JavaScript syntax checks
+passed. Synthetic Chromium checks covered revisits, reloads, a new tab,
+explicit URLs, empty and unavailable selections, storage failure, and a real
+browser restart with a disposable persistent profile. A focused test also
+verified a selection of 22 recorded years.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

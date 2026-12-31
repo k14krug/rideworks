@@ -888,6 +888,9 @@ future target is never used. The page labels inherited goals and their source
 year. Inheritance is calculated on read and does not create stored goals. With
 no earlier target, the goal is unset. Goal changes retain the existing
 POST/origin/action-nonce protections and atomic writes.
+Comparison-year choices persist in the current browser across visits and
+restarts. An explicit comparison URL displays its own selection without
+replacing the saved choice; unavailable browser storage is reported.
 
 Virtual Ride and outdoor Ride mileage both count. Home uses the accepted
 presentation distance: understood file/session or single-TCX-lap distance first,

@@ -319,6 +319,17 @@ class DashboardTests(TestCase):
         self.assertNotIn('<th scope="row">2025</th>',html)
         self.assertIn('<dd>Unset</dd>',html)
 
+    def test_mileage_page_accepts_many_selected_recorded_years(self):
+        year=datetime.now(timezone.utc).year
+        rows=[activity(str(i),f'{year-i}-01-01T12:00:00+00:00',1609.344) for i in range(22)]
+        query=urlencode([('tz','UTC'),('compare','1')]+[('years',str(year-i)) for i in range(22)])
+        with patch.object(Store,'activity_history',return_value=rows), \
+             patch('rideworks.dashboard.presentation',side_effect=lambda row:row), \
+             patch('rideworks.web.performance_history',return_value={'pending':0}):
+            status,_,body=self.app.get('/mileage?'+query)
+        self.assertEqual(status,200)
+        self.assertEqual(body.decode().count('class="home-annual-line home-annual-'),22)
+
     def test_mileage_goal_editor_saves_historical_and_next_year_and_preserves_earlier_goals(self):
         year=datetime.now(timezone.utc).astimezone(browser_zone('UTC')).year
         set_annual_goal(self.store,year-2,'300')

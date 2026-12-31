@@ -115,10 +115,10 @@ def weekly_chart(weeks):
 <output id="mileage-tooltip" class="home-mileage-tooltip" role="status" hidden></output>'''
 
 
-def annual_mileage_chart(series, today):
+def annual_mileage_chart(series, today, *, full_year=False):
     """Show a calendar-clamped window of cumulative recorded yearly mileage."""
     current = date.fromisoformat(today)
-    first, last = max(1, current.month-3), min(12, current.month+1)
+    first, last = (1, 12) if full_year else (max(1, current.month-3), min(12, current.month+1))
     count = last-first+1
 
     def position(day):
@@ -143,7 +143,7 @@ def annual_mileage_chart(series, today):
         visible.append(clipped)
 
     legend = ''.join(
-        f'<span class="home-annual-legend-{i}"><b>{s["year"]}</b><span>{miles(s["points"][-1]["miles"]) + (" YTD" if i == 0 else " recorded") if s["points"] else "No data"}</span></span>'
+        f'<span class="home-annual-legend-{i % 3}"><b>{s["year"]}</b><span>{miles(s["points"][-1]["miles"]) + (" YTD" if s["year"] == current.year else " recorded") if s["points"] else "No data"}</span></span>'
         for i, s in enumerate(series))
     legend_html = f'<div class="home-annual-legend">{legend}</div>'
     if not any(visible):
@@ -163,21 +163,21 @@ def annual_mileage_chart(series, today):
         px = 80+495*(month-first+.5)/count
         axes.append(f'<text class="home-annual-month" x="{px:.3f}" y="286" text-anchor="middle">{month_abbr[month]}</text>')
     paths = []
-    for index in (2,1,0):
+    for index in reversed(range(len(series))):
         s, points = series[index], visible[index]
         if not points:
             continue
         path = f'M{x(points[0][0],s["year"]):.3f},{y(points[0][1]):.3f} '
         for day, value in points[1:]:
             path += f'H{x(day,s["year"]):.3f} V{y(value):.3f} '
-        paths.append(f'<path class="home-annual-line home-annual-{index}" data-year="{s["year"]}" d="{path}"/>')
+        paths.append(f'<path class="home-annual-line home-annual-{index % 3}" data-year="{s["year"]}" d="{path}"/>')
         last_day = date.fromisoformat(s['points'][-1]['day'])
         if points[-1][0] == last_day and last_day.month <= last:
             value = points[-1][1]
             px, py = x(last_day,s['year']), y(value)
             description = f'{s["year"]}: {miles(value)} recorded through {last_day.isoformat()}'
-            paths.append(f'<g tabindex="0" role="img" aria-label="{description}" aria-describedby="annual-tooltip" data-annual-value="{description}"><circle class="home-annual-hit" cx="{px:.3f}" cy="{py:.3f}" r="12"/><circle class="home-annual-point home-annual-{index}" cx="{px:.3f}" cy="{py:.3f}" r="4"/></g>')
-            if index == 0:
+            paths.append(f'<g tabindex="0" role="img" aria-label="{description}" aria-describedby="annual-tooltip" data-annual-value="{description}"><circle class="home-annual-hit" cx="{px:.3f}" cy="{py:.3f}" r="12"/><circle class="home-annual-point home-annual-{index % 3}" cx="{px:.3f}" cy="{py:.3f}" r="4"/></g>')
+            if s['year'] == current.year:
                 anchor = 'start' if px < 200 else 'end'
                 paths.append(f'<text class="home-annual-endpoint" x="{px:.3f}" y="{max(18,py-10):.3f}" text-anchor="{anchor}">{value:,.1f}</text>')
     missing = sum(s['distance_unavailable'] for s in series)
@@ -297,7 +297,7 @@ def _home_page(store, query='', *, cache_writes, strava_settings):
     data = dashboard(store,zone.key)
     goal, ytd, performance = data['goal'], data['ytd'], data['performance']
     target = data['target_miles']
-    settings = '/settings?'+urlencode({'tz':zone.key})+'#annual-goal'
+    settings = '/mileage?'+urlencode({'tz':zone.key})+'#annual-goal'
     progress = f'<p><a href="{settings}">Set annual goal</a></p>'
     if target is not None:
         display_target = format(Decimal(target),',f')
@@ -372,12 +372,12 @@ def _home_page(store, query='', *, cache_writes, strava_settings):
     from .power_curve import recent_bests
     bests = recent_bests(store, datetime.fromisoformat(data['as_of']))
     overview = training_overview(data, training_data, plan_data['current_ftp'], bests)
-    compact = {k:v for k,v in data.items() if k!='recent'}
+    compact = {k:v for k,v in data.items() if k not in ('recent','annual_history')}
     compact['recent'] = [{k:r[k] for k in ('activity_id','title','activity_type','start_time','absolute_time','date_text','distance','duration','distance_source','duration_source','average_power','average_power_source')} for r in data['recent']]
     return shell('Home',f'''<div class="home-redesign"><header class="home-heading"><div><h1>Home</h1><p>{data['year']} cycling mileage · Virtual Ride + outdoor Ride</p></div>{sync}</header>
 <div class="home-lead">{overview}{advisor}</div>
 <div class="home-layout"><section class="panel home-recent"><div class="home-panel-heading"><h2>Recent Activities</h2><a href="/activities">View all Activities</a></div>{recent}</section><div class="home-companions">{training}<section class="panel home-performance home-trend"><div class="home-panel-heading"><h2>20-minute Performance</h2><a href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Performance</a></div><p class="home-trend-subtitle">Peak trend · Last 12 months</p>{power_chart(performance,zone)}</section></div></div>
-<div class="home-progress-layout"><section class="panel home-mileage"><div class="home-panel-heading"><h2>Mileage Progress</h2><span>Last 12 weeks · miles</span></div>{weekly_chart(data['weekly_goal'])}<p class="home-mileage-legend"><span class="legend-actual">Bars = actual miles</span><span class="legend-needed">Line = needed average/week</span></p><p>Outlined current week is partial · actual Monday-through-today mileage.</p></section><section class="panel home-goal-progress"><h2>Mileage by Year</h2>{annual_chart}<div class="home-annual-goal">{progress}</div></section></div>
+<div class="home-progress-layout"><section class="panel home-mileage"><div class="home-panel-heading"><h2>Mileage Progress</h2><span>Last 12 weeks · miles</span></div>{weekly_chart(data['weekly_goal'])}<p class="home-mileage-legend"><span class="legend-actual">Bars = actual miles</span><span class="legend-needed">Line = needed average/week</span></p><p>Outlined current week is partial · actual Monday-through-today mileage.</p></section><section class="panel home-goal-progress"><div class="home-panel-heading"><h2>Mileage by Year</h2><a href="/mileage?{urlencode({'tz':zone.key})}">View Mileage</a></div>{annual_chart}<div class="home-annual-goal">{progress}</div></section></div>
 <section class="panel home-supporting" aria-labelledby="home-supporting-title"><h2 id="home-supporting-title">Context &amp; supporting details</h2>{insight_panel}<details class="home-weekly-details"><summary>Weekly distances</summary><p>Monday–Sunday weeks; outlined current bar is actual Monday-through-today mileage. Needed pace uses remaining mileage and calendar days after each Sunday; current pace uses today. Required points apply to the goal year.</p><div class="home-evidence-table"><table><thead><tr><th>Week of</th><th>Actual mi</th><th>Needed mi/week</th><th>File</th><th>API</th><th>Missing</th></tr></thead><tbody>{week_rows}</tbody></table></div></details>
 <details class="home-diagnostics"><summary>Mileage evidence &amp; calendar boundaries</summary>{detail_rows(details)}<p>File-backed understood distance precedes current API summary distance. Unspecified CSV units are excluded. Known zero distance counts. Supported dates with unknown timezone use their source date; missing dates are excluded from period totals. Future Activities are excluded from totals. Weekly periods are local calendar buckets; YTD includes evidence through the as-of instant. Mileage is recalculated from retained source summaries. Needed weekly average is remaining goal mileage divided by remaining calendar days after today, times seven; it is arithmetic goal progress, not a training recommendation. Recent Avg Pwr prefers file session or a single TCX lap summary, then current API summary; CSV watts and raw streams are not used.</p></details></section>
 <script id="dashboard-data" type="application/json">{safe_json(compact)}</script><script src="/static/planning.js" defer></script><script src="/static/home.js" defer></script></div>''',active='home')

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode
 
 from .config import ConfigurationError, strava_credentials
 from .errors import RideWorksError
-from .goals import annual_goal, browser_zone, query_zone, set_annual_goal
+from .goals import browser_zone, set_annual_goal
 from .http_access import HTTPAccess
 from .performance import rebuild_performance
 from .store import Store
@@ -107,24 +107,6 @@ class Settings:
             # Derived display state cannot undo an already committed sync/token change.
             self.notice = 'Display details could not be saved; connection and sync checkpoint remain authoritative.'
 
-    def goal_content(self, query):
-        zone = query_zone(query)
-        if zone is None:
-            return '<section class="panel annual-goal" id="annual-goal"><h2>Annual cycling mileage goal</h2><p>Invalid timezone. Supply one valid timezone or omit the parameter to use America/Los_Angeles.</p></section>'
-        year = datetime.now(timezone.utc).astimezone(zone).year
-        with Store(self.data_dir) as store:
-            goal = annual_goal(store, year)
-        value = goal['target_miles'] if goal else ''
-        hidden = f'<input type="hidden" name="nonce" value="{self.nonce}"><input type="hidden" name="tz" value="{escape(zone.key,quote=True)}">'
-        clear = f'<form method="post" data-settings-action action="/settings/annual-goal">{hidden}<input type="hidden" name="clear" value="1"><button type="submit" class="secondary">Clear annual goal</button></form>' if goal else ''
-        notice = f'<p role="status">{escape(self.goal_notice)}</p>' if self.goal_notice else ''
-        return f'''<section class="panel annual-goal" id="annual-goal"><h2>Annual cycling mileage goal · {year}</h2>
-<p>Virtual Ride and outdoor Ride mileage both count. Calendar year: {escape(zone.key)}.</p>
-<p id="annual-goal-state">{'Target: '+escape(value)+' mi' if goal else 'No annual target set.'}</p>{notice}
-<div class="goal-actions"><form method="post" data-settings-action action="/settings/annual-goal">{hidden}
-<label for="target-miles">Annual target (miles)</label><input id="target-miles" name="target_miles" type="number" step="any" min="0" max="100000" required value="{escape(value,quote=True)}">
-<button type="submit">Save annual goal</button></form>{clear}</div><p>Enter a positive target up to 100,000 mi. No target is assumed.</p></section>'''
-
     def content(self, local_time, query=''):
         credentials = self.configured()
         saved = self.state()
@@ -185,7 +167,7 @@ class Settings:
 <div><dt>App credentials</dt><dd id="strava-credentials">{'Configured' if credentials else 'Missing'}</dd></div>
 <div><dt>Last successful sync</dt><dd id="strava-last-sync">{last_time}</dd></div></dl>
 {setup}{notice}{outcome}<div class="strava-actions">{actions}</div>
-<p class="strava-manual-note">Sync runs only when you choose Sync now. It does not run continuously.</p></section>{self.goal_content(query)}<section class="panel"><h2>Data store</h2><p>Your activity history, originals and local settings are stored here:</p><p id="active-data-dir"><code>{escape(str(self.data_dir))}</code></p></section></div>'''
+<p class="strava-manual-note">Sync runs only when you choose Sync now. It does not run continuously.</p></section><section class="panel"><h2>Data store</h2><p>Your activity history, originals and local settings are stored here:</p><p id="active-data-dir"><code>{escape(str(self.data_dir))}</code></p></section></div>'''
 
     @staticmethod
     def redirect(location='/settings'):
@@ -209,14 +191,14 @@ class Settings:
             self.notice += f' If Strava cannot return here, check that its Authorization Callback Domain is {self.access.callback_domain}.'
 
     def post(self, path, body, origin):
-        goal_action = path == '/settings/annual-goal'
+        goal_action = path in ('/settings/annual-goal', '/mileage/goal')
         segment_action = path == '/segments/add'
         history_actions = ('/segments/history/preview', '/segments/history/save', '/segments/history/match')
         history_action = path in history_actions
         try:
             if history_action and len(body) > 256_000:
                 return 413, {}, b'History import exceeds the allowed size.'
-            values = parse_qs(body.decode('ascii'), max_num_fields=202 if history_action else 3 if goal_action else 2,
+            values = parse_qs(body.decode('ascii'), max_num_fields=202 if history_action else 4 if path == '/mileage/goal' else 3 if goal_action else 2,
                               strict_parsing=True, keep_blank_values=goal_action or history_action)
             supplied = values.get('nonce', [])
             valid = len(supplied) == 1 and secrets.compare_digest(supplied[0].encode(), self.nonce.encode())
@@ -234,9 +216,10 @@ class Settings:
             return 400, {}, b'Invalid Sync action.'
         if segment_action and (set(values) != {'nonce', 'link'} or len(values['link']) != 1):
             return 400, {}, b'Paste a Strava activity-effort link.'
-        if goal_action and (set(values) not in ({'nonce','tz','target_miles'},{'nonce','tz','clear'}) or any(len(v)!=1 for v in values.values())):
-            return 400, {}, b'Invalid annual goal form. Reload Settings and try again.'
-        if not history_action and path not in ('/settings/strava/connect', '/settings/strava/sync', '/settings/strava/disconnect', '/settings/performance/rebuild', '/settings/power-curves/rebuild', '/settings/annual-goal', '/segments/add'):
+        goal_fields = {'nonce', 'tz'} | ({'year'} if path == '/mileage/goal' else set())
+        if goal_action and (set(values) not in (goal_fields | {'target_miles'}, goal_fields | {'clear'}) or any(len(v)!=1 for v in values.values())):
+            return 400, {}, b'Invalid annual goal form. Reload Mileage and try again.'
+        if not history_action and path not in ('/settings/strava/connect', '/settings/strava/sync', '/settings/strava/disconnect', '/settings/performance/rebuild', '/settings/power-curves/rebuild', '/settings/annual-goal', '/mileage/goal', '/segments/add'):
             return 404, {}, b'Unknown Settings action.'
         if not self.operation.acquire(blocking=False):
             return 409, {}, NOTICES['busy'].encode()
@@ -269,12 +252,18 @@ class Settings:
                         zone = browser_zone(values['tz'][0])
                         if 'clear' in values and values['clear'][0] != '1':
                             raise ValueError('Invalid clear action.')
-                        year = datetime.now(timezone.utc).astimezone(zone).year
+                        current_year = datetime.now(timezone.utc).astimezone(zone).year
+                        year_text = values.get('year', [str(current_year)])[0]
+                        if not year_text.isascii() or not year_text.isdecimal() or len(year_text) > 4:
+                            raise ValueError('Invalid goal year.')
+                        year = int(year_text)
+                        if not 1 <= year <= current_year + 1:
+                            raise ValueError('Choose a historical year, the current year, or next year.')
                         set_annual_goal(store, year, values.get('target_miles',[None])[0])
                     except ValueError as error:
                         return 400, {}, str(error).encode()
                     self.goal_notice = 'Annual goal saved.' if 'target_miles' in values else 'Annual goal cleared.'
-                    return self.redirect('/settings?'+urlencode({'tz':zone.key})+'#annual-goal')
+                    return self.redirect('/mileage?'+urlencode({'tz':zone.key, 'goal_year':year})+'#annual-goal')
                 if path == '/settings/performance/rebuild':
                     with TokenFile(self.data_dir).lock():
                         result = rebuild_performance(store)
@@ -335,7 +324,7 @@ class Settings:
                                        else 'The effort could not be saved. Try again later.')
                 return self.redirect('/segments?add=1#add-segment')
             if goal_action:
-                return 500, {}, b'Annual goal could not be saved. Your previous target is retained; reload Settings and try again.'
+                return 500, {}, b'Annual goal could not be saved. Your previous target is retained; reload Mileage and try again.'
             if path == '/settings/performance/rebuild':
                 self.notice = 'Performance update incomplete. Existing results were retained. Check local source availability and retry the Performance update.'
             elif path == '/settings/power-curves/rebuild':

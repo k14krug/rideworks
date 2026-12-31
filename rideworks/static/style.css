@@ -368,6 +368,19 @@ pre { overflow-x: auto; font-size: 13px; background: var(--background); padding:
 .annual-goal { margin-top:14px; max-width:760px; }
 .annual-goal > p { margin-top:8px; font-size:12px; }
 .goal-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin-top:14px; }
+.mileage-page > .panel { margin-top: 16px; }
+.mileage-summary dl { display:flex; flex-wrap:wrap; gap:12px 32px; margin:12px 0; }
+.mileage-summary dt { font-size:12px; color:var(--muted); }
+.mileage-summary dd { font-weight:650; margin-top:4px; }
+.mileage-summary p, .mileage-history p { font-size:12px; margin:8px 0; }
+.mileage-years { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:12px 0; }
+.mileage-years fieldset { display:flex; flex-wrap:wrap; gap:8px 14px; border:0; }
+.mileage-years legend { font-size:12px; margin-bottom:6px; }
+.mileage-chart-scroll { overflow-x:auto; }
+.mileage-chart .home-annual-chart { min-width:600px; max-height:420px; }
+.mileage-chart .home-annual-legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:12px; }
+.mileage-history table { width:100%; border-collapse:collapse; }
+.mileage-history th, .mileage-history td { text-align:left; padding:8px; border-bottom:1px solid var(--border); }
 .goal-actions form:first-child { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
 .goal-actions label { flex-basis:100%; font-size:12px; }
 .goal-actions input[type=number] { width:160px; max-width:100%; min-height:36px; border:1px solid var(--border); border-radius:4px; padding:7px 10px; font:inherit; }

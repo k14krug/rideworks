@@ -17,7 +17,7 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### MILE-01 — Mileage by Year
 
-**Status:** pending — Owner-directed 2026-12-30; Analyst JIT committed.
+**Status:** in_progress — Owner-directed 2026-12-30; Analyst JIT committed.
 
 **Scope:** Dedicated annual mileage page, compact Home summary, relocated goal editor, and read-time inheritance of earlier configured goals.
 

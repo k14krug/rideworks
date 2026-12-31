@@ -1,0 +1,58 @@
+# MILE-01 — Mileage by Year
+
+## Result
+
+The new `/mileage` page uses the existing cycling-distance selection,
+browser-calendar aggregation and goal arithmetic. It provides a full-year
+cumulative chart with selectable recorded years, a current-year summary and an
+annual history table. Recorded totals and unavailable distances are labeled;
+prior-year lines stop at the last recorded distance rather than asserting
+complete coverage. Home retains its compact three-year chart and links to the
+new page.
+
+The annual goal editor moved from Settings to Mileage by Year. Historical,
+current and next-year explicit goals use the existing validation, storage and
+POST protections. An absent year inherits the most recent earlier explicit
+goal at read time; future goals are excluded and inherited values are labeled
+without writing extra rows. Clearing an explicit target may reveal an earlier
+inherited target. The pre-existing Settings POST endpoint remains supported
+for existing callers, but Settings no longer displays the editor.
+
+## Verification
+
+Synthetic data only; no private activity data was committed.
+
+```bash
+PYTHONPATH=tests .venv/bin/python -m unittest tests.test_rideworks_dashboard tests.test_rideworks_calendar_defaults tests.test_home_trends tests.test_rideworks_proxy
+.venv/bin/python -m unittest discover -s tests
+node --check rideworks/static/settings.js
+node --check tools/verify_mile_01_browser.js
+git diff --check
+```
+
+The full regression run passed 699 tests; a subsequently added missing-versus-
+zero case was included in the final 68-test focused run. Tests cover three-year
+rollover, leap alignment, inherited/explicit/future/unset goals, no automatic
+goal writes, existing-goal preservation, page/Home mileage and weekly pace
+parity, partial evidence, the full-year axis and the current-year as-of cutoff.
+Pylance found no syntax errors in the changed application Python modules.
+
+The focused Chromium check passed navigation, Home compactness, full-year and
+historical selection, inherited and explicit goals, next-year save, invalid
+input, Settings removal and 1440/390/320 px layouts. Reproduce with a new
+disposable directory and an existing local Chromium Playwright configuration:
+
+```bash
+PYTHONPATH=.venv/lib/python3.10/site-packages .venv/bin/python tools/preview_home.py --mile-01-years --data-dir "$DATA_DIR"
+PYTHONPATH=.venv/lib/python3.10/site-packages .venv/bin/python -m rideworks --data-dir "$DATA_DIR" serve --port 18822
+npx --offline --yes --package @playwright/cli playwright-cli -s=mile01 open http://127.0.0.1:18822/ --config="$PLAYWRIGHT_CONFIG"
+npx --offline --yes --package @playwright/cli playwright-cli -s=mile01 run-code --filename tools/verify_mile_01_browser.js
+npx --offline --yes --package @playwright/cli playwright-cli -s=mile01 close
+```
+
+## Gates and limitations
+
+HARD Analyst technical review and subsequent Owner running-Dev acceptance
+remain. The chart intentionally labels source-history coverage as potentially
+incomplete; no live data changes, sync, schema migration or production
+deployment were performed.

@@ -40,6 +40,13 @@ def annual_goal(store, year):
     return dict(row) if row else None
 
 
+def effective_annual_goal(store, year):
+    row = store.connection.execute(
+        'SELECT * FROM annual_mileage_goals WHERE year<=? ORDER BY year DESC LIMIT 1', (year,)
+    ).fetchone()
+    return dict(row) | {'inherited': row['year'] != year} if row else None
+
+
 def set_annual_goal(store, year, text):
     value = target_miles(text) if text is not None else None
     if type(year) is not int or not 1 <= year <= 9999:

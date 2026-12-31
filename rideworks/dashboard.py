@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from math import fsum
 
-from .goals import annual_goal, browser_zone
+from .goals import browser_zone, effective_annual_goal
 from .history import presentation
 from .performance import performance_history
 from .performance_view import peak_trend, performance_view
@@ -67,8 +67,10 @@ def mileage(rows, zone_name, *, as_of=None):
         cutoff = date.fromisoformat(week['end_exclusive'])
         week['ytd_miles'] = (period(date(today.year,1,1), cutoff)['miles']
                              if cutoff > date(today.year,1,1) else None)
-    annual_series = []
-    for year in range(today.year, today.year-3, -1):
+    years = set(range(today.year, today.year-3, -1))
+    years.update(day.year for row, day in dated if row['distance'] is not None)
+    annual_history = []
+    for year in sorted(years, reverse=True):
         start = date(year, 1, 1)
         last = today if year == today.year else date(year, 12, 31)
         selected = [(r, day) for r, day in dated if start <= day <= last]
@@ -85,15 +87,16 @@ def mileage(rows, zone_name, *, as_of=None):
             # last recorded distance.
             if year == today.year and points[-1]['day'] != last.isoformat():
                 points.append(dict(day=last.isoformat(), miles=points[-1]['miles']))
-        annual_series.append(dict(year=year, points=points,
+        annual_history.append(dict(year=year, points=points,
                                   contributing_activities=len(known),
                                   distance_unavailable=len(selected)-len(known)))
+    annual_series = [s for s in annual_history if s['year'] >= today.year-2]
     recent = sorted(cycling, key=lambda r:r['activity_id'])
     recent.sort(key=lambda r:(r['date_key'] is not None, r['date_key'] or ''), reverse=True)
     return dict(timezone=zone_name, as_of=as_of.isoformat(), today=today.isoformat(), year=today.year,
                 ytd=period(date(today.year,1,1), end), last7=period(today-timedelta(days=6), end),
                 prior7=period(today-timedelta(days=13), today-timedelta(days=6)), weeks=weeks,
-                this_week=dict(weeks[-1]), annual_series=annual_series,
+                this_week=dict(weeks[-1]), annual_series=annual_series, annual_history=annual_history,
                 recent=recent[:24], diagnostics=dict(cycling_activities=len(cycling),
                     excluded_noncycling=len(rows)-len(cycling), date_unavailable=missing,
                     timezone_unknown=unknown, future_excluded=future,
@@ -156,13 +159,20 @@ def goal_progress(year, today, actual, target):
                 needed_miles_per_week=needed_weekly(year,day,actual,target))
 
 
-def dashboard(store, zone_name, *, as_of=None):
+def mileage_with_goal(store, zone_name, *, as_of=None):
     as_of = as_of or datetime.now(timezone.utc)
     data = mileage([presentation(s) for s in store.activity_history()], zone_name, as_of=as_of)
-    goal = annual_goal(store, data['year'])
+    goal = effective_annual_goal(store, data['year'])
+    data['effective_goal'] = goal
     data['target_miles'] = goal['target_miles'] if goal else None
     data['goal'] = goal_progress(data['year'], data['today'], data['ytd']['miles'], data['target_miles'])
     data['weekly_goal'] = weekly_goal(data)
+    return data
+
+
+def dashboard(store, zone_name, *, as_of=None):
+    as_of = as_of or datetime.now(timezone.utc)
+    data = mileage_with_goal(store, zone_name, as_of=as_of)
     for row in data['recent']:
         row['average_power'],row['average_power_source'] = average_power(row)
     history = performance_history(store)

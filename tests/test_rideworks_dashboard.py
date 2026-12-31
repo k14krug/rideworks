@@ -12,10 +12,11 @@ from urllib.parse import urlencode
 
 from fit_fixture import make_fit
 from rideworks import store as store_module
-from rideworks.dashboard import average_power, dashboard, goal_progress, mileage, needed_weekly, weekly_goal
-from rideworks.goals import annual_goal, browser_zone, set_annual_goal, target_miles
+from rideworks.dashboard import average_power, dashboard, goal_progress, mileage, mileage_with_goal, needed_weekly, weekly_goal
+from rideworks.goals import annual_goal, browser_zone, effective_annual_goal, set_annual_goal, target_miles
 from rideworks.history import presentation
 from rideworks.home import annual_mileage_chart
+from rideworks.mileage_page import mileage_page
 from rideworks.performance import rebuild_performance
 from rideworks.settings import Settings
 from rideworks.store import Store
@@ -266,6 +267,76 @@ class DashboardTests(TestCase):
         fields={'nonce':self.settings.nonce,'tz':'America/Los_Angeles',**fields}
         return self.settings.post('/settings/annual-goal',urlencode(fields).encode(),'http://127.0.0.1:8765')
 
+    def test_effective_goal_precedence_does_not_materialize_inherited_years(self):
+        set_annual_goal(self.store,2024,'1000')
+        set_annual_goal(self.store,2028,'9000')
+        before=[tuple(r) for r in self.store.connection.execute('SELECT * FROM annual_mileage_goals ORDER BY year')]
+        self.assertIsNone(effective_annual_goal(self.store,2023))
+        self.assertFalse(effective_annual_goal(self.store,2024)['inherited'])
+        self.assertEqual((effective_annual_goal(self.store,2027)['year'],effective_annual_goal(self.store,2027)['target_miles']),(2024,'1000'))
+        self.assertEqual(before,[tuple(r) for r in self.store.connection.execute('SELECT * FROM annual_mileage_goals ORDER BY year')])
+        set_annual_goal(self.store,2026,'1200')
+        self.assertEqual((effective_annual_goal(self.store,2027)['year'],effective_annual_goal(self.store,2027)['target_miles']),(2026,'1200'))
+        self.assertEqual(annual_goal(self.store,2024)['target_miles'],'1000')
+
+    def test_mileage_page_shares_totals_and_goals_and_shows_all_recorded_years(self):
+        rows=[activity('a','2023-02-01T12:00:00+00:00',2*1609.344),
+              activity('b','2024-02-29T12:00:00+00:00',4*1609.344),
+              activity('c','2025-12-01T12:00:00+00:00',10*1609.344),
+              activity('d','2026-02-01T12:00:00+00:00',5*1609.344),
+              activity('missing','2026-02-02T12:00:00+00:00',None)]
+        set_annual_goal(self.store,2024,'100')
+        set_annual_goal(self.store,2025,'40')
+        set_annual_goal(self.store,2027,'999')
+        as_of=datetime(2026,3,1,18,tzinfo=timezone.utc)
+        with patch.object(self.store,'activity_history',return_value=rows), patch('rideworks.dashboard.presentation',side_effect=lambda row:row):
+            data=mileage_with_goal(self.store,'UTC',as_of=as_of)
+            html=mileage_page(self.store,'UTC',self.settings,as_of=as_of)
+            selected=mileage_page(self.store,'UTC',self.settings,'compare=1&years=2023&years=2026&goal_year=2026',as_of=as_of)
+        self.assertEqual([s['year'] for s in data['annual_series']],[2026,2025,2024])
+        self.assertEqual(data['ytd']['miles'],5)
+        self.assertEqual(data['annual_series'][0]['points'][-1]['day'],'2026-03-01')
+        self.assertEqual(data['annual_series'][1]['points'][-1]['day'],'2025-12-01')
+        self.assertEqual(data['weekly_goal'][-1]['needed_miles_per_week'],data['goal']['needed_miles_per_week'])
+        self.assertIn('40 mi (inherited from 2025)',html)
+        self.assertIn('5.0 mi recorded · some distances unavailable',html)
+        self.assertIn('12.5%',html)
+        self.assertIn('<th scope="row">2023</th>',html)
+        self.assertEqual(re.findall(r'class="home-annual-month"[^>]*>([^<]+)',html),
+                         ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])
+        self.assertIn('data-year="2023"',selected)
+        self.assertNotIn('data-year="2025"',selected)
+        self.assertIn('Target: 40 mi · inherited from 2025',selected)
+        self.assertIsNone(annual_goal(self.store,2026))
+
+    def test_mileage_page_distinguishes_no_history_from_a_recorded_zero(self):
+        rows=[activity('zero','2024-02-01T12:00:00+00:00',0),
+              activity('missing','2025-02-01T12:00:00+00:00',None)]
+        with patch.object(self.store,'activity_history',return_value=rows), patch('rideworks.dashboard.presentation',side_effect=lambda row:row):
+            html=mileage_page(self.store,'UTC',self.settings,as_of=datetime(2026,3,1,tzinfo=timezone.utc))
+        self.assertIn('No recorded distance',html)
+        self.assertIn('<td>0.0 mi recorded</td>',html)
+        self.assertNotIn('<th scope="row">2025</th>',html)
+        self.assertIn('<dd>Unset</dd>',html)
+
+    def test_mileage_goal_editor_saves_historical_and_next_year_and_preserves_earlier_goals(self):
+        year=datetime.now(timezone.utc).astimezone(browser_zone('UTC')).year
+        set_annual_goal(self.store,year-2,'300')
+        def save(target_year, value):
+            body=urlencode(dict(nonce=self.settings.nonce,tz='UTC',year=target_year,target_miles=value)).encode()
+            return self.settings.post('/mileage/goal',body,'http://127.0.0.1:8765')
+        self.assertEqual(save(year-1,'400')[0],303)
+        self.assertEqual(save(year+1,'600')[0],303)
+        self.assertEqual(save(year+2,'700')[0],400)
+        self.assertEqual(annual_goal(self.store,year-2)['target_miles'],'300')
+        self.assertEqual(effective_annual_goal(self.store,year)['target_miles'],'400')
+        self.assertIsNone(annual_goal(self.store,year+2))
+        body=urlencode(dict(nonce=self.settings.nonce,tz='UTC',year=year-1,clear='1')).encode()
+        self.assertEqual(self.settings.post('/mileage/goal',body,'http://127.0.0.1:8765')[0],303)
+        self.assertEqual(effective_annual_goal(self.store,year)['target_miles'],'300')
+        self.assertNotIn('Annual cycling mileage goal',self.app.get('/settings')[2].decode())
+        self.assertIn('Annual cycling mileage goal',self.app.get('/mileage')[2].decode())
+
     def test_annual_card_goal_states_and_ceiling(self):
         value=dashboard(self.store,'UTC',as_of=datetime(2026,10,7,18,tzinfo=timezone.utc))
         value['target_miles']='1000'
@@ -307,12 +378,13 @@ class DashboardTests(TestCase):
         self.assertEqual(card.count('100.0 mi YTD'),1)
         self.assertIn('2 cycling Activities lack distance.',card.split('<desc')[1].split('</desc>')[0])
 
-    def test_goal_unset_set_update_clear_restart_and_no_default(self):
+    def test_goal_inherits_set_update_clear_and_restart(self):
         year=datetime.now(timezone.utc).astimezone(browser_zone('America/Los_Angeles')).year
         set_annual_goal(self.store,year-1,'80')
         self.assertIsNone(annual_goal(self.store,year))
         html=self.app.get('/?home_tz=America%2FLos_Angeles')[2].decode()
-        self.assertIn('Set annual goal',html);self.assertNotIn('2,500',html)
+        self.assertNotIn('Set annual goal',html);self.assertNotIn('2,500',html)
+        self.assertEqual(dashboard(self.store,'America/Los_Angeles')['target_miles'],'80')
         self.assertEqual(self.post(target_miles='1234.50')[0],303)
         self.assertEqual(annual_goal(self.store,year)['target_miles'],'1234.50')
         with Store(self.store.data_dir) as restarted:self.assertEqual(annual_goal(restarted,year)['target_miles'],'1234.50')
@@ -356,10 +428,10 @@ class DashboardTests(TestCase):
         class Clock(datetime):
             @classmethod
             def now(cls,tz=None):return datetime(2026,1,1,0,30,tzinfo=timezone.utc)
-        with patch('rideworks.settings.datetime',Clock):
+        with patch('rideworks.settings.datetime',Clock), patch('rideworks.dashboard.datetime',Clock):
             self.post(target_miles='100')
             self.post(tz='Asia/Tokyo',target_miles='200')
-            html=self.app.get('/settings?tz=America%2FLos_Angeles')[2].decode()
+            html=self.app.get('/mileage?tz=America%2FLos_Angeles')[2].decode()
         self.assertIn('goal · 2025',html)
         self.assertEqual(annual_goal(self.store,2025)['target_miles'],'100')
         self.assertEqual(annual_goal(self.store,2026)['target_miles'],'200')

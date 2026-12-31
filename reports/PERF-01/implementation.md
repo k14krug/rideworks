@@ -73,6 +73,6 @@ Owner preview; no personal data or snapshot was committed.
 
 ## Gates
 
-HARD Analyst technical review remains required, followed by Owner running-Dev
-visual and interaction acceptance. No merge or production deployment was
-performed or authorized.
+The Analyst recorded technical acceptance and Owner running-Dev acceptance on
+PR #73 on 2026-12-30. Mechanical closeout and merge are authorized; production
+deployment remains held until separately authorized.

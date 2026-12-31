@@ -17,7 +17,7 @@ Only one implementation/research task should normally be `in_progress`.
 
 ### PERF-01 — 20-minute Peak trend
 
-**Status:** in_progress — Owner-directed 2026-12-30; Analyst clarified date-only envelope and range boundaries in the JIT.
+**Status:** done — Analyst and Owner acceptance gates cleared on 2026-12-30; no production deployment authorized.
 
 **Scope:** Default monthly-winner-preserving Peak trend in 20-Minute History and shared 12-month Home series; tight Trend only axes, evidence toggle and vertex provenance. Preserve strict eligibility and existing monthly results.
 

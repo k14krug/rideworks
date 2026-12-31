@@ -53,28 +53,17 @@
   };
   setup(document.querySelector('#home-mileage-chart'), document.querySelector('#mileage-tooltip'), '[data-mileage-value]', 'mileageValue');
   setup(document.querySelector('#home-annual-chart'), document.querySelector('#annual-tooltip'), '[data-annual-value]', 'annualValue');
+  setup(document.querySelector('#home-power-chart'), document.querySelector('#home-power-tooltip'), '[data-power-value]', 'powerValue');
   const powerVertices = [...document.querySelectorAll('#home-power-chart .home-power-vertex')];
-  const powerReadout = document.querySelector('#home-power-readout');
-  if (powerReadout) {
-    const showPower = vertex => {
-      powerReadout.querySelector('time').textContent = vertex.dataset.date;
-      const link = powerReadout.querySelector('a');
-      link.textContent = vertex.dataset.title;
-      link.setAttribute('href', vertex.getAttribute('href'));
-      powerReadout.querySelector('strong').textContent = vertex.dataset.watts + ' W';
-    };
-    powerVertices.forEach((vertex, index) => {
-      vertex.addEventListener('pointerenter', () => showPower(vertex));
-      vertex.addEventListener('focus', () => showPower(vertex));
-      vertex.addEventListener('keydown', event => {
-        const targets = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:powerVertices.length-1};
-        if (event.key in targets) {
-          event.preventDefault();
-          powerVertices[Math.max(0, Math.min(powerVertices.length-1, targets[event.key]))].focus();
-        }
-      });
+  powerVertices.forEach((vertex, index) => {
+    vertex.addEventListener('keydown', event => {
+      const targets = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:powerVertices.length-1};
+      if (event.key in targets) {
+        event.preventDefault();
+        powerVertices[Math.max(0, Math.min(powerVertices.length-1, targets[event.key]))].focus();
+      }
     });
-  }
+  });
 })();
 
 {

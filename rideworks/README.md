@@ -587,7 +587,9 @@ plotting coordinate only, never as an observed instant; they are included by
 calendar date at partial range boundaries. Trend-only axes fit visible values,
 while Trend + rides preserves the zero-based supporting-ride scale.
 
-Hover, arrow keys, Home/End and Enter inspect or open the contributing Activity.
+Hover shows watts and the Los Angeles date (MM/DD/YY) beside the cursor on Home
+and 20-Minute History. On History, arrow keys and Home/End select a result and
+show its provenance; click or press Enter to open the contributing Activity.
 Known date/time readouts are browser-local, compact and omit GMT offset suffixes;
 unknown-zone source days stay explicit. Missing dates are reported and not invented.
 Eligibility/method and selected-source provenance are inspectable in details.

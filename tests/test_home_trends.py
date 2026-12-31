@@ -122,7 +122,7 @@ class FitnessChartTests(TestCase):
 class PerformanceChartTests(TestCase):
     def test_peak_chart_preserves_current_and_latest_distinction_and_twelve_month_range(self):
         points=[point('old','2025-10-01T12:00:00+00:00',222),
-                point('best','2026-10-10T12:00:00+00:00',208.4),
+                point('best','2026-10-11T00:30:00+00:00',208.4),
                 point('latest','2026-10-27T12:00:00+00:00',137.2)]
         data=performance(points,datetime(2026,10,28,18,tzinfo=timezone.utc))
         chart=svg(power_chart(data,ZoneInfo('America/Los_Angeles')))
@@ -132,6 +132,8 @@ class PerformanceChartTests(TestCase):
         self.assertEqual(chart.get('data-range-end'),'2026-10-28T18:00:00+00:00')
         vertices=chart.findall("a[@class='home-power-vertex']")
         self.assertEqual([v.get('data-watts') for v in vertices],['208'])
+        self.assertEqual(vertices[0].get('data-power-value'),'208 W · 10/10/26')
+        self.assertIsNone(vertices[0].find('title'))
         self.assertEqual(vertices[0].get('href'),'/activities/best')
         self.assertLess(float(chart.get('data-y-min')),208.4)
         self.assertGreater(float(chart.get('data-y-max')),208.4)
@@ -146,6 +148,7 @@ class PerformanceChartTests(TestCase):
         unknown=point('unknown','2026-10-28T12:00:00',300)|dict(absolute_time=False)
         html=power_chart(performance([unknown],datetime(2026,10,28,18,tzinfo=timezone.utc)),ZoneInfo('UTC'))
         self.assertIn('2026-10-28 · timezone unknown',html)
+        self.assertIn('300 W · 10/28/26',html)
         self.assertNotIn('2026-10-28T12:00:00',html)
 
     def test_missing_months_break_peak_curve(self):
@@ -177,7 +180,7 @@ class PerformanceChartTests(TestCase):
         summary=re.search(r'class="panel home-summary"[^>]*>(.*?)</section>',html,re.S)[1]
         self.assertNotIn('208 W',summary)
         self.assertNotIn('137 W',summary)
-        self.assertIn('208 W</strong>',html)
+        self.assertIn('data-power-value="208 W · 10/10/26"',html)
         self.assertIn('href="/activities/a"',html)
         self.assertIn('href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Performance',html)
         self.assertIn('href="/training-state">View Training State',html)

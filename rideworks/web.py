@@ -592,8 +592,9 @@ def performance_page(store, nonce='', query=''):
 </div>
 <div class="performance-chart-heading"><div><h2 id="performance-chart-title">Peak trend</h2><p id="performance-chart-caption">Monthly bests and stronger intermediate efforts</p></div><span id="performance-visible-count"></span></div>
 <svg id="performance-chart" role="img" tabindex="0" aria-label="20-minute power history in watts. Arrow keys inspect results; Enter opens the selected Activity."></svg>
+<output id="performance-tooltip" class="home-mileage-tooltip" role="tooltip" hidden></output>
 <p id="performance-chart-empty" hidden>No eligible evidence in this period. Choose a longer range.</p>
-<div class="performance-selection"><p id="performance-selection-label">Selected result</p><div id="performance-readout" aria-live="polite"><time id="performance-date"></time><a id="performance-activity"></a><strong id="performance-watts"></strong></div>
+<div class="performance-selection" hidden><p id="performance-selection-label">Selected result</p><div id="performance-readout" aria-live="polite"><time id="performance-date"></time><a id="performance-activity"></a><strong id="performance-watts"></strong></div>
 <details id="performance-point-details"><summary>Selected result provenance</summary><dl id="performance-point-context"></dl></details></div>
 <p class="chart-footer" id="performance-chart-help">Hover or use arrow keys to inspect. Click a result or press Enter to open the Activity.</p>
 <noscript>Enable JavaScript to view the chart and use Performance modes.</noscript></section>

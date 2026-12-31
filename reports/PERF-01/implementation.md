@@ -54,6 +54,23 @@ hover inspection, activity navigation, Home's direct history link, and
 1440/390/320 px layout. Manual browser checks also exercised pointer clicks
 on both charts. No browser errors were observed.
 
+## Owner hover refinement
+
+Home and 20-Minute History show only watts and an MM/DD/YY date beside the
+cursor. Known instants use the Los Angeles date; unknown-timezone results use
+their source date. Home vertices retain accessible full labels and activity
+links. History shows selected-result provenance for keyboard inspection rather
+than updating the below-chart readout on hover; clicking or pressing Enter
+opens the activity.
+
+Verification used the synthetic fixture and existing browser script above.
+All 696 regression tests, 78 focused tests, JavaScript syntax checks, Pylance
+syntax checks for the changed Python modules, and Chromium checks passed.
+Browser checks covered both tooltips, date-only and Los Angeles day boundaries,
+click and keyboard navigation, source disclosure, axis toggles, and
+1440/390/320 px layouts. A separate local Dev-history snapshot was prepared for
+Owner preview; no personal data or snapshot was committed.
+
 ## Gates
 
 HARD Analyst technical review remains required, followed by Owner running-Dev

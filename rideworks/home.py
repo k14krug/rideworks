@@ -258,7 +258,6 @@ def power_chart(performance, zone):
     x = lambda coordinate: 80+490*(coordinate-peak['minimum'])/max(1,peak['maximum']-peak['minimum'])
     y = lambda watts: 156-120*(watts-low)/(high-low)
     paths, markers = [], []
-    latest = None
     for segment in peak['segments']:
         path = ''
         for vertex in segment:
@@ -266,17 +265,18 @@ def power_chart(performance, zone):
             px, py = x(vertex['coordinate']), y(point['average_watts'])
             path += f'{"L" if path else "M"}{px:.3f},{py:.3f} '
             if point['absolute_time']:
-                label_date = datetime.fromisoformat(point['start_time']).astimezone(PERFORMANCE_ZONE).strftime('%b %d, %Y %H:%M %Z')
+                local_date = datetime.fromisoformat(point['start_time']).astimezone(PERFORMANCE_ZONE)
+                label_date = local_date.strftime('%b %d, %Y %H:%M %Z')
             else:
+                local_date = date.fromisoformat(point['date_day'])
                 label_date = point['date_day'] + ' · timezone unknown'
             label = f'{label_date} · {point["title"]} · {point["rounded_watts"]} W'
-            markers.append(f'''<a href="/activities/{escape(point['activity_id'], quote=True)}" class="home-power-vertex" data-point-index="{vertex['index']}" data-coordinate="{vertex['coordinate']}" data-date="{escape(label_date, quote=True)}" data-title="{escape(point['title'], quote=True)}" data-watts="{point['rounded_watts']}" aria-label="{escape(label, quote=True)}"><title>{escape(label)}</title><circle class="home-power-point" cx="{px:.3f}" cy="{py:.3f}" r="4"/></a>''')
-            latest = (point, label_date)
+            hover = f'{point["rounded_watts"]} W · {local_date.strftime("%m/%d/%y")}'
+            markers.append(f'''<a href="/activities/{escape(point['activity_id'], quote=True)}" class="home-power-vertex" data-point-index="{vertex['index']}" data-coordinate="{vertex['coordinate']}" data-power-value="{hover}" data-watts="{point['rounded_watts']}" aria-label="{escape(label, quote=True)}"><circle class="home-power-point" cx="{px:.3f}" cy="{py:.3f}" r="4"/></a>''')
         paths.append(f'<path class="home-power-line" d="{path}"/>')
-    point, label_date = latest
     return f'''<svg class="home-chart home-trend-chart" id="home-power-chart" viewBox="0 0 600 200" role="group" aria-labelledby="power-chart-title power-chart-desc" data-range-start="{performance['range_start']}" data-range-end="{performance['range_end']}" data-y-min="{low}" data-y-max="{high}"><title id="power-chart-title">20-minute Peak trend over the past year</title><desc id="power-chart-desc">Monthly bests and intermediate peaks; missing months break the line.</desc>
 {trend_axes(start.astimezone(PERFORMANCE_ZONE),end.astimezone(PERFORMANCE_ZONE),low,high,12,4,years=True)}{''.join(paths)}{''.join(markers)}</svg>
-<p id="home-power-readout" class="home-power-readout" aria-live="polite"><time>{escape(label_date)}</time> · <a href="/activities/{escape(point['activity_id'], quote=True)}">{escape(point['title'])}</a> · <strong>{point['rounded_watts']} W</strong></p>'''
+<output id="home-power-tooltip" class="home-mileage-tooltip" role="tooltip" hidden></output>'''
 
 
 def home_page(store, query='', *, cache_writes=None, strava_settings=None):

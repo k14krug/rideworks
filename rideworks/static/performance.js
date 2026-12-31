@@ -14,6 +14,9 @@
     ? new Intl.DateTimeFormat(undefined, {year:'numeric', month:'short', day:'numeric',
       ...(clock ? {hour:'numeric', minute:'2-digit'} : {})}).format(new Date(p.start_time))
     : p.date_day + ' · timezone unknown';
+  const hoverDate = p => p.absolute_time
+    ? new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', year:'2-digit', month:'2-digit', day:'2-digit'}).format(new Date(p.start_time))
+    : p.date_day.slice(5, 7) + '/' + p.date_day.slice(8, 10) + '/' + p.date_day.slice(2, 4);
   function period(p) {
     const date = p.absolute_time ? new Date(p.start_time) : null;
     const year = date ? date.getFullYear() : Number(p.date_day.slice(0, 4));
@@ -40,6 +43,15 @@
     url.searchParams.delete('mode'); url.searchParams.set('view', aggregation); url.searchParams.set('range', range); url.searchParams.set('rides', rides ? '1' : '0');
     history.replaceState(null, '', url);
   };
+  function positionMarker(target) {
+    if (!marker || !geometry) return;
+    if (target?.index === null || target?.index === undefined) {
+      marker.setAttribute('visibility', 'hidden'); return;
+    }
+    marker.setAttribute('visibility', 'visible');
+    marker.setAttribute('cx', geometry.x(target.time));
+    marker.setAttribute('cy', geometry.y(points[target.index].average_watts));
+  }
   function inspect(target) {
     selected = target;
     const index = target?.index, p = index === null || index === undefined ? null : points[index];
@@ -53,7 +65,7 @@
       $('performance-date').textContent = '';
       $('performance-activity').textContent = aggregation === 'rolling' ? 'No qualifying result in this 42-day window' : 'No qualifying result in this range';
       $('performance-activity').removeAttribute('href'); $('performance-watts').textContent = 'Unavailable';
-      if (marker) marker.setAttribute('visibility', 'hidden'); return;
+      positionMarker(null); return;
     }
     $('performance-date').dateTime = p.absolute_time ? p.start_time : p.date_day; $('performance-date').textContent = localDate(p);
     $('performance-activity').textContent = p.title; $('performance-activity').href = '/activities/' + p.activity_id;
@@ -72,11 +84,7 @@
       const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = label; dd.textContent = value; div.append(dt, dd); $('performance-point-context').append(div);
     });
-    if (marker && geometry) {
-      marker.setAttribute('visibility', 'visible');
-      marker.setAttribute('cx', geometry.x(target.time));
-      marker.setAttribute('cy', geometry.y(p.average_watts));
-    }
+    positionMarker(target);
   }
   function evidenceTable() {
     const ordered = [...visible].reverse(), pages = Math.max(1, Math.ceil(ordered.length / 30));
@@ -223,7 +231,20 @@
   document.querySelectorAll('[data-evidence]').forEach(b=>b.addEventListener('click',()=>{rides=b.dataset.evidence==='rides';saveState();draw(true);}));
   $('performance-rides-prev').addEventListener('click',()=>{pageNumber--;evidenceTable();});
   $('performance-rides-next').addEventListener('click',()=>{pageNumber++;evidenceTable();});
-  svg.addEventListener('pointermove',event=>inspect(pointerTarget(event)));
+  const tooltip = $('performance-tooltip');
+  const hideTooltip = () => { tooltip.hidden = true; positionMarker(selected); };
+  svg.addEventListener('pointermove',event=>{
+    const target = pointerTarget(event), point = points[target?.index];
+    if (!point) { hideTooltip(); return; }
+    positionMarker(target);
+    tooltip.textContent = point.rounded_watts + ' W · ' + hoverDate(point);
+    tooltip.hidden = false;
+    tooltip.style.left = Math.max(4, Math.min(event.clientX + 10, document.documentElement.clientWidth - tooltip.offsetWidth - 4)) + 'px';
+    tooltip.style.top = Math.max(4, Math.min(event.clientY - tooltip.offsetHeight - 10, innerHeight - tooltip.offsetHeight - 4)) + 'px';
+  });
+  svg.addEventListener('pointerleave',hideTooltip);
+  svg.addEventListener('pointercancel',hideTooltip);
+  svg.addEventListener('focus',()=>{document.querySelector('.performance-selection').hidden=false;});
   svg.addEventListener('click',event=>{inspect(pointerTarget(event));if($('performance-activity').hasAttribute('href'))location.href=$('performance-activity').href;});
   svg.addEventListener('keydown',event=>{
     if(event.key==='Enter'){event.preventDefault();if($('performance-activity').hasAttribute('href'))location.href=$('performance-activity').href;return;}

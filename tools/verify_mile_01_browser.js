@@ -85,13 +85,24 @@ async page => {
   check((await page.locator('#annual-goal-state').innerText()).includes('2500 mi · explicitly saved'), 'current explicit override');
   await page.goto(base + '/settings');
   check(await page.locator('#annual-goal').count() === 0, 'Settings editor removed');
-  for (const width of [1440,390,320]) {
+  for (const width of [1920,1440,390,320]) {
     await page.setViewportSize({width,height:1000});
     for (const route of ['/','/mileage']) {
       await page.goto(base + route);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${route} overflows at ${width}`);
     }
-    check(await page.locator('.mileage-chart-scroll').evaluate(n => n.scrollWidth >= n.clientWidth), 'chart scroll area');
+    const chart = await page.locator('.mileage-chart-scroll').evaluate(n => {
+      const svg = n.querySelector('svg');
+      const grid = svg.querySelector('.chart-grid');
+      return {container:n.clientWidth, width:svg.getBoundingClientRect().width, plot:grid.getBoundingClientRect().width,
+              scroll:n.scrollWidth};
+    });
+    if (width >= 1440) {
+      check(Math.abs(chart.width-chart.container) <= 1, `chart fills card at ${width}`);
+      check(chart.plot >= chart.container * .9, `plot fills card at ${width}`);
+    } else {
+      check(chart.scroll > chart.container && chart.width >= 1080, `readable scrollable chart at ${width}`);
+    }
   }
   const blocked = await page.context().newPage();
   await blocked.addInitScript(() => {
@@ -102,5 +113,5 @@ async page => {
   check((await blocked.locator('#mileage-selection-notice').innerText()).includes('could not be saved'), 'storage failure reported');
   await blocked.close();
   check(errors.length === 0, 'browser errors: ' + errors.join(', '));
-  return {years:true, persistence:true, inheritance:true, editor:true, validation:true, widths:[1440,390,320]};
+  return {years:true, persistence:true, inheritance:true, editor:true, validation:true, widths:[1920,1440,390,320]};
 }

@@ -64,6 +64,15 @@ explicit URLs, empty and unavailable selections, storage failure, and a real
 browser restart with a disposable persistent profile. A focused test also
 verified a selection of 22 recorded years.
 
+## Owner chart-width refinement
+
+The full-year chart now uses the available card width while preserving its
+calendar alignment and compact Home chart. On narrow screens the chart remains
+readable in its horizontal scroll area. The 44-test focused dashboard/calendar
+suite passed, including a full-year leap/common-year alignment check. Synthetic
+Chromium checks verified that the plot fills at least 90% of the card at 1440
+and 1920 px, and scrolls without page overflow at 390 and 320 px.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

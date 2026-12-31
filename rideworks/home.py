@@ -120,11 +120,14 @@ def annual_mileage_chart(series, today, *, full_year=False):
     current = date.fromisoformat(today)
     first, last = (1, 12) if full_year else (max(1, current.month-3), min(12, current.month+1))
     count = last-first+1
+    width = 1200 if full_year else 600
+    left, right = 80, width-25
+    plot_width = right-left
 
     def position(day):
         # Month fractions align March in leap and common years; Jan 1 of the
         # next year denotes the right boundary of a December window.
-        return 80+495*((day.month-first)+(day.day-1)/monthrange(day.year,day.month)[1])/count
+        return left+plot_width*((day.month-first)+(day.day-1)/monthrange(day.year,day.month)[1])/count
 
     visible = []
     for s in series:
@@ -153,14 +156,14 @@ def annual_mileage_chart(series, today, *, full_year=False):
     if maximum == minimum:
         maximum = minimum + max(1, abs(minimum)*.05)
     def x(day, year):
-        return 575 if day.year > year else position(day)
+        return right if day.year > year else position(day)
     def y(value):
         return 260-225*(value-minimum)/(maximum-minimum)
-    axes = [f'<line class="chart-grid" x1="80" x2="575" y1="{v}" y2="{v}"/>' for v in (35, 147.5, 260)]
+    axes = [f'<line class="chart-grid" x1="{left}" x2="{right}" y1="{v}" y2="{v}"/>' for v in (35, 147.5, 260)]
     for value, pos in ((maximum,39),((maximum+minimum)/2,151.5),(minimum,264)):
         axes.append(f'<text x="72" y="{pos}" text-anchor="end">{value:,.0f}</text>')
     for month in range(first,last+1):
-        px = 80+495*(month-first+.5)/count
+        px = left+plot_width*(month-first+.5)/count
         axes.append(f'<text class="home-annual-month" x="{px:.3f}" y="286" text-anchor="middle">{month_abbr[month]}</text>')
     paths = []
     for index in reversed(range(len(series))):
@@ -182,7 +185,7 @@ def annual_mileage_chart(series, today, *, full_year=False):
                 paths.append(f'<text class="home-annual-endpoint" x="{px:.3f}" y="{max(18,py-10):.3f}" text-anchor="{anchor}">{value:,.1f}</text>')
     missing = sum(s['distance_unavailable'] for s in series)
     coverage = f' {missing} cycling Activities lack distance.' if missing else ''
-    return f'''<svg class="home-chart home-annual-chart" id="home-annual-chart" viewBox="0 0 600 300" role="group" aria-labelledby="annual-chart-title annual-chart-desc" data-y-min="{minimum}" data-y-max="{maximum}"><title id="annual-chart-title">Recorded cumulative cycling mileage by year</title><desc id="annual-chart-desc">Calendar months align across years. Lines show recorded distances only; history may be incomplete. Prior years end at the last known distance.{coverage} The vertical axis starts at the lowest visible starting value, not necessarily zero. Endpoints provide dates and values. Goal pace is arithmetic, not a training recommendation.</desc>{''.join(axes)}{''.join(paths)}</svg><output id="annual-tooltip" class="home-mileage-tooltip" role="status" hidden></output>{legend_html}'''
+    return f'''<svg class="home-chart home-annual-chart" id="home-annual-chart" viewBox="0 0 {width} 300" role="group" aria-labelledby="annual-chart-title annual-chart-desc" data-y-min="{minimum}" data-y-max="{maximum}"><title id="annual-chart-title">Recorded cumulative cycling mileage by year</title><desc id="annual-chart-desc">Calendar months align across years. Lines show recorded distances only; history may be incomplete. Prior years end at the last known distance.{coverage} The vertical axis starts at the lowest visible starting value, not necessarily zero. Endpoints provide dates and values. Goal pace is arithmetic, not a training recommendation.</desc>{''.join(axes)}{''.join(paths)}</svg><output id="annual-tooltip" class="home-mileage-tooltip" role="status" hidden></output>{legend_html}'''
 
 
 def trend_axes(start, end, low, high, months, step, *, years=False):

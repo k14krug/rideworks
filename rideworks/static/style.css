@@ -377,7 +377,7 @@ pre { overflow-x: auto; font-size: 13px; background: var(--background); padding:
 .mileage-years fieldset { display:flex; flex-wrap:wrap; gap:8px 14px; border:0; }
 .mileage-years legend { font-size:12px; margin-bottom:6px; }
 .mileage-chart-scroll { overflow-x:auto; }
-.mileage-chart .home-annual-chart { min-width:600px; max-height:420px; }
+.mileage-chart .home-annual-chart { min-width:1080px; }
 .mileage-chart .home-annual-legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:12px; }
 .mileage-history table { width:100%; border-collapse:collapse; }
 .mileage-history th, .mileage-history td { text-align:left; padding:8px; border-bottom:1px solid var(--border); }

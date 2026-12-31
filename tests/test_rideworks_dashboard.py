@@ -75,6 +75,11 @@ class CalendarTests(TestCase):
         paths=re.findall(r'<path class="home-annual-line home-annual-[02]"[^>]+d="([^"]+)',chart)
         self.assertEqual(len(paths),2)
         self.assertEqual(re.search(r'H([\d.]+)',paths[0]).group(1), re.search(r'H([\d.]+)',paths[1]).group(1))
+        full_chart=annual_mileage_chart(data['annual_series'],data['today'],full_year=True)
+        full_paths=re.findall(r'<path class="home-annual-line home-annual-[02]"[^>]+d="([^"]+)',full_chart)
+        self.assertEqual(len(full_paths),2)
+        for path in full_paths:
+            self.assertAlmostEqual(float(re.search(r'H([\d.]+)',path).group(1)),262.5)
         empty=mileage([],'UTC',as_of=datetime(2026,3,1,tzinfo=timezone.utc))
         self.assertIn('No recorded cycling distances',annual_mileage_chart(empty['annual_series'],empty['today']))
 

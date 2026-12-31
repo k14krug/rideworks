@@ -69,7 +69,8 @@ def mileage_page(store, zone, settings, query='', *, as_of=None):
     clear = (f'<form method="post" data-settings-action action="/mileage/goal">{hidden}'
              '<input type="hidden" name="clear" value="1"><button type="submit" class="secondary">Clear explicit goal</button></form>') if explicit else ''
     notice = f'<p role="status">{escape(settings.goal_notice)}</p>' if settings.goal_notice else ''
-    chart = annual_mileage_chart(series, data['today'], full_year=True)
+    chart = annual_mileage_chart(series, data['today'], full_year=True,
+                                 color_years=[s['year'] for s in history])
     return shell('Mileage by Year', f'''<div class="mileage-page">
 <header><h1>Mileage by Year</h1><p>Recorded cycling mileage · {escape(zone)}</p></header>
 <section class="panel mileage-summary"><h2>{year} mileage</h2><dl>

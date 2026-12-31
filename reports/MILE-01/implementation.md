@@ -90,6 +90,22 @@ A broader 53-test focused run had one unrelated date-sensitive failure:
 on December 31, when the existing goal calculation correctly returns no
 remaining weekly pace. The other 52 tests passed. No goal logic was changed.
 
+## Owner mileage chart styling
+
+The Home and full-year charts now connect recorded cumulative observations with
+rounded straight segments. Shared year colors remain stable as comparisons
+change; the current year is emphasized. Rounded, padded axes retain a zero
+baseline for the full-year view and a useful Home zoom. Recorded endpoint
+tooltips, mileage totals and calendar windows remain unchanged.
+
+The 35-test focused calendar, mileage, Home and navigation run passed.
+Synthetic Chromium checks verified four distinct year colors, matching Home
+and full-page colors, stable colors after selection changes, axis ticks,
+recorded endpoint hover and keyboard values, and desktop/mobile layouts.
+Four colors also rendered without JavaScript; a 100-year synthetic check found
+100 distinct RGB values. Both charts were visually inspected with synthetic
+data; CSP remains enforced.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

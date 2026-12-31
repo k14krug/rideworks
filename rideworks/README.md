@@ -909,6 +909,8 @@ including the neutral comparison with the preceding seven days. The dashboard
 has three summary cards; mileage values sit side by side on desktop and stack
 on phone. The compact Mileage by Year card retains its rolling month window;
 the dedicated page provides the full-year comparison and historical table.
+Both charts connect recorded cumulative mileage points with straight lines,
+use matching colors for each year, and show recorded totals at their endpoints.
 Supported source dates with unknown timezone keep their source date.
 
 Completed Monday–Sunday

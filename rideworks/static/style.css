@@ -734,22 +734,15 @@ pre { overflow-x: auto; font-size: 13px; background: var(--background); padding:
 .home-redesign .home-annual-goal .home-annual-remaining { font-weight: 650; color: var(--navy); }
 .home-redesign .home-annual-chart text { font-size: 18px; }
 .home-redesign .home-annual-chart .home-annual-endpoint { fill: var(--blue); font-size: 21px; font-weight: 650; }
-.home-annual-line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.home-annual-line.home-annual-0 { stroke: #2563eb; stroke-width: 2.5; }
-.home-annual-line.home-annual-1 { stroke: #d97706; }
-.home-annual-line.home-annual-2 { stroke: #0d9488; }
-.home-annual-point.home-annual-0 { fill: #2563eb; }
-.home-annual-point.home-annual-1 { fill: #d97706; }
-.home-annual-point.home-annual-2 { fill: #0d9488; }
+.home-annual-line { fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.home-annual-line.home-annual-current { stroke-width: 2.5; }
 .home-annual-hit { fill: transparent; }
 .home-annual-point { pointer-events: none; }
 .home-annual-chart [tabindex]:focus { outline: 2px solid var(--navy); }
 .home-redesign .home-goal-progress > .home-annual-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; line-height: 1.25; margin: 0; }
-.home-annual-legend > span { border-left: 3px solid; padding-left: 5px; }
+.home-annual-legend > span { position: relative; padding-left: 8px; }
+.home-annual-legend-swatch { position: absolute; top: 0; left: 0; width: 3px; height: 100%; }
 .home-annual-legend > span > span { display: block; }
-.home-annual-legend-0 { border-color: #2563eb !important; }
-.home-annual-legend-1 { border-color: #d97706 !important; }
-.home-annual-legend-2 { border-color: #0d9488 !important; }
 .home-redesign .home-supporting { margin-top: 16px; }
 .home-redesign .home-supporting > h2 { margin-bottom: 12px; }
 .home-redesign .home-supporting details { margin-top: 12px; font-size: 12px; }

@@ -66,6 +66,10 @@ def main():
                 values=normalize(dict(id=9000+offset,name=f'Synthetic mileage {offset}',type='Ride',
                     sport_type='Ride',start_date=stamp.isoformat(),distance=(offset+1)*1609.344,elapsed_time=1200))
                 apply_observations(store,[values],999,int(now.timestamp()))
+                stamp=now.replace(year=now.year-offset,day=min(now.day,15),hour=12)
+                values=normalize(dict(id=9100+offset,name=f'Synthetic recent mileage {offset}',type='Ride',
+                    sport_type='Ride',start_date=stamp.isoformat(),distance=(offset+2)*12*1609.344,elapsed_time=1200))
+                apply_observations(store,[values],999,int(now.timestamp()))
             set_annual_goal(store,now.year-2,'2200')
             set_annual_goal(store,now.year+1,'3000')
         else:

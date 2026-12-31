@@ -3,11 +3,44 @@ async page => {
   const base = new URL(page.url()).origin, errors = [];
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().includes('Content Security Policy')) errors.push('Content Security Policy violation');
+  });
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(base + '/');
   await page.evaluate(() => localStorage.removeItem('rideworks.mileageComparisonYears'));
   const home = await page.evaluate(() => JSON.parse(document.querySelector('#dashboard-data').textContent));
   const year = home.year;
+  const chartStyle = () => page.locator('#home-annual-chart').evaluate(svg => {
+    const lines = [...svg.querySelectorAll('path[data-year]')];
+    const legend = [...document.querySelectorAll('.home-annual-legend > span[data-year]')];
+    return {
+      min:Number(svg.dataset.yMin), max:Number(svg.dataset.yMax),
+      colors:Object.fromEntries(lines.map(line => [line.dataset.year, getComputedStyle(line).stroke])),
+      legends:Object.fromEntries(legend.map(item => [item.dataset.year, getComputedStyle(item.querySelector('rect')).fill])),
+      totals:legend.map(item => Number.parseFloat(item.querySelector('span').textContent.replaceAll(',', ''))).filter(Number.isFinite),
+      widths:Object.fromEntries(lines.map(line => [line.dataset.year, parseFloat(getComputedStyle(line).strokeWidth)])),
+      ticks:[...svg.querySelectorAll('text[x="72"]')].map(tick => Number(tick.textContent.replaceAll(',', ''))),
+      rounded:lines.every(line => getComputedStyle(line).strokeLinecap === 'round' &&
+        getComputedStyle(line).strokeLinejoin === 'round'),
+      straight:lines.every(line => !/[HVQC]/.test(line.getAttribute('d')))
+    };
+  });
+  const checkTooltip = async item => {
+    const endpoint = page.locator(`#home-annual-chart [data-annual-value^="${item.year}:"]`);
+    const last = item.points.at(-1);
+    const expected = `${item.year}: ${last.miles.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1})} mi recorded through ${last.day}`;
+    await endpoint.hover();
+    check(await page.locator('#annual-tooltip').innerText() === expected, 'hover reports recorded cumulative value and date');
+    await endpoint.focus();
+    check(await page.locator('#annual-tooltip').innerText() === expected, 'keyboard tooltip matches hover');
+  };
+  const homeStyle = await chartStyle();
+  check(homeStyle.straight && homeStyle.rounded, 'Home connects points with rounded straight lines');
+  for (const [y, color] of Object.entries(homeStyle.colors)) {
+    check(color === homeStyle.legends[y], 'Home legend matches line color');
+  }
+  await checkTooltip(home.annual_series.find(item => item.year === year));
   check(home.effective_goal.inherited && home.effective_goal.year === year-2, 'Home inherits earlier goal');
   check(home.target_miles === '2200', 'future goal must not override current goal');
   const dimensions = await page.evaluate(() => ({
@@ -26,8 +59,29 @@ async page => {
   check([year,year-1,year-2].every(y => initial.includes(y)), 'default comparison years');
   check(!initial.includes(year-4), 'older comparison starts unselected');
   await page.locator(`input[name="years"][value="${year-4}"]`).check();
+  await page.getByRole('button', {name:'Update chart'}).click();
+  const fullStyle = await chartStyle();
+  check(fullStyle.min === 0 && fullStyle.max > Math.max(...fullStyle.totals),
+    'full-year axis has zero baseline and headroom');
+  const tickStep = fullStyle.ticks[1]-fullStyle.ticks[0];
+  const tickUnit = tickStep / 10 ** Math.floor(Math.log10(tickStep));
+  check(fullStyle.ticks.length >= 3 && fullStyle.ticks[0] === 0 &&
+    fullStyle.ticks.every((value, i) => Math.abs(value-i*tickStep) < 1e-8) &&
+    [1,2,2.5,5,10].some(unit => Math.abs(unit-tickUnit) < 1e-8), 'rounded, evenly spaced axis ticks');
+  check(fullStyle.straight && fullStyle.rounded, 'full-year chart uses rounded straight lines');
+  check(Object.keys(fullStyle.colors).length === 4 && new Set(Object.values(fullStyle.colors)).size === 4, 'four distinct year colors');
+  check(fullStyle.widths[year] > fullStyle.widths[year-1], 'current year has stronger stroke');
+  for (const [y, color] of Object.entries(fullStyle.colors)) {
+    check(color === fullStyle.legends[y], 'full-year legend matches line color');
+    if (homeStyle.colors[y]) check(color === homeStyle.colors[y], 'same year color on Home and full chart');
+  }
+  await checkTooltip(home.annual_series.find(item => item.year === year-1));
   await page.locator(`input[name="years"][value="${year-1}"]`).uncheck();
   await page.getByRole('button', {name:'Update chart'}).click();
+  const reducedStyle = await chartStyle();
+  for (const [y, color] of Object.entries(reducedStyle.colors)) {
+    check(color === fullStyle.colors[y], 'year color survives comparison changes');
+  }
   check((await paths()).includes(year-4), 'historical comparison selection');
   check(!(await paths()).includes(year-1), 'unselected comparison removed');
   await page.reload();

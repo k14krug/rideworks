@@ -71,15 +71,15 @@ class CalendarTests(TestCase):
         data=mileage(rows,'UTC',as_of=datetime(2026,3,1,18,tzinfo=timezone.utc))
         chart=annual_mileage_chart(data['annual_series'],data['today'])
         self.assertIn('<b>2025</b><span>No data</span>',chart)
-        self.assertNotIn('data-year="2025"',chart)
-        paths=re.findall(r'<path class="home-annual-line home-annual-[02]"[^>]+d="([^"]+)',chart)
+        self.assertNotRegex(chart,r'<path[^>]+data-year="2025"')
+        paths=re.findall(r'<path class="home-annual-line home-annual-[02](?: home-annual-current)?"[^>]+d="([^"]+)',chart)
         self.assertEqual(len(paths),2)
-        self.assertEqual(re.search(r'H([\d.]+)',paths[0]).group(1), re.search(r'H([\d.]+)',paths[1]).group(1))
+        self.assertEqual(re.search(r'L([\d.]+)',paths[0]).group(1), re.search(r'L([\d.]+)',paths[1]).group(1))
         full_chart=annual_mileage_chart(data['annual_series'],data['today'],full_year=True)
-        full_paths=re.findall(r'<path class="home-annual-line home-annual-[02]"[^>]+d="([^"]+)',full_chart)
+        full_paths=re.findall(r'<path class="home-annual-line home-annual-[02](?: home-annual-current)?"[^>]+d="([^"]+)',full_chart)
         self.assertEqual(len(full_paths),2)
         for path in full_paths:
-            self.assertAlmostEqual(float(re.search(r'H([\d.]+)',path).group(1)),262.5)
+            self.assertAlmostEqual(float(re.search(r'L([\d.]+)',path).group(1)),262.5)
         empty=mileage([],'UTC',as_of=datetime(2026,3,1,tzinfo=timezone.utc))
         self.assertIn('No recorded cycling distances',annual_mileage_chart(empty['annual_series'],empty['today']))
 
@@ -101,10 +101,10 @@ class CalendarTests(TestCase):
         self.assertIn('<b>2024</b><span>40.0 mi recorded</span>',chart)
         self.assertIn('2026: 60.0 mi recorded through 2026-10-28',chart)
         self.assertNotIn('2025: 600.0 mi recorded through',chart)
-        current=re.search(r'<path class="home-annual-line home-annual-0"[^>]+d="([^"]+)',chart).group(1)
+        current=re.search(r'<path class="home-annual-line home-annual-0 home-annual-current"[^>]+d="([^"]+)',chart).group(1)
         self.assertRegex(current,r'^M80\.000,(?!260\.000)')  # January mileage is retained at the left edge.
         previous=re.search(r'<path class="home-annual-line home-annual-1"[^>]+d="([^"]+)',chart).group(1)
-        self.assertIn('H575.000',previous)  # November is real past-year data, cropped at December.
+        self.assertIn('L575.000,',previous)  # November is real past-year data, cropped at December.
         boundary=mileage([activity('9','2025-12-01T12:00:00+00:00',1609.344)],'UTC',
                          as_of=datetime(2026,10,28,18,tzinfo=timezone.utc))
         boundary_chart=annual_mileage_chart(boundary['annual_series'],boundary['today'])
@@ -128,17 +128,51 @@ class CalendarTests(TestCase):
         data=mileage(rows,'UTC',as_of=datetime(2026,10,29,18,tzinfo=timezone.utc))
         html=annual_mileage_chart(data['annual_series'],data['today'])
         chart=ET.fromstring(re.search(r'<svg\b.*?</svg>',html,re.S)[0])
-        self.assertAlmostEqual(float(chart.get('data-y-min')),80)
-        self.assertAlmostEqual(float(chart.get('data-y-max')),200)
+        self.assertGreater(float(chart.get('data-y-min')),0)
+        self.assertLess(float(chart.get('data-y-min')),80)
+        self.assertGreater(float(chart.get('data-y-max')),200)
         self.assertNotIn('>0</text>',html)
         for amount in (0,87.5):
             flat=mileage([activity('flat','2026-01-15T12:00:00+00:00',amount*1609.344)],'UTC',
                          as_of=datetime(2026,10,29,18,tzinfo=timezone.utc))
             rendered=annual_mileage_chart(flat['annual_series'],flat['today'])
             graph=ET.fromstring(re.search(r'<svg\b.*?</svg>',rendered,re.S)[0])
-            self.assertAlmostEqual(float(graph.get('data-y-min')),amount)
+            self.assertLessEqual(float(graph.get('data-y-min')),amount)
             self.assertGreater(float(graph.get('data-y-max')),amount)
             self.assertNotRegex(rendered,r'(?i)nan|infinity')
+
+    def test_annual_chart_connects_observations_and_preserves_flat_endpoints(self):
+        from xml.etree import ElementTree as ET
+        series=[dict(year=2026, distance_unavailable=0, points=[
+            dict(day='2026-01-01',miles=0), dict(day='2026-01-02',miles=10),
+            dict(day='2026-01-03',miles=10), dict(day='2026-01-04',miles=10),
+            dict(day='2026-01-10',miles=30), dict(day='2026-01-12',miles=30)])]
+        html=annual_mileage_chart(series,'2026-01-12',full_year=True)
+        graph=ET.fromstring(re.search(r'<svg\b.*?</svg>',html,re.S)[0])
+        path=graph.find(".//path[@data-year='2026']").get('d')
+        vertices=re.findall(r'[ML]([\d.]+),([\d.]+)',path)
+        self.assertEqual(len(vertices),5)
+        self.assertNotRegex(path,r'[HV]')
+        self.assertEqual(vertices[1][1],vertices[2][1])
+        self.assertEqual(vertices[3][1],vertices[4][1])
+        self.assertEqual(float(graph.get('data-y-min')),0)
+        self.assertGreater(float(graph.get('data-y-max')),30)
+        self.assertIn('2026: 30.0 mi recorded through 2026-01-12',html)
+
+    def test_annual_chart_year_colors_match_across_views_and_selections(self):
+        from xml.etree import ElementTree as ET
+        years=[2026,2025,2024,2023]
+        series=[dict(year=year, distance_unavailable=0, points=[
+            dict(day=f'{year}-01-01',miles=0),dict(day=f'{year}-10-15',miles=100)])
+                for year in years]
+        def colors(selected, full_year):
+            html=annual_mileage_chart(selected,'2026-10-28',full_year=full_year,color_years=years)
+            chart=ET.fromstring(re.search(r'<svg\b.*?</svg>',html,re.S)[0])
+            return {int(path.get('data-year')):path.get('stroke') for path in chart.findall('.//path')}
+        full=colors(series,True)
+        self.assertEqual(len(set(full.values())),4)
+        self.assertEqual(colors(series[1:],True),{year:full[year] for year in years[1:]})
+        self.assertEqual(colors(series[:3],False),{year:full[year] for year in years[:3]})
 
     def test_cycling_distance_provenance_zero_and_missing_evidence(self):
         rows=[activity('1','2026-02-01T12:00:00+00:00',1609.344),

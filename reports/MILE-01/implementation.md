@@ -136,6 +136,25 @@ test unconditionally expected weekly pace, while `needed_weekly` returned
 weekly goal pace unavailable.” The existing year-end goal-state test passes;
 no unrelated goal logic or test expectation was changed.
 
+## Owner Training State hover refinement
+
+The Training State hover now shows only the hovered day's Fitness and recorded
+ride names. Clicking or tapping a single-ride date opens its activity; a date
+with multiple rides offers accessible activity links; a date without a ride
+does nothing. Drag and keyboard date selection, the date input, chart series
+and selected-day details remain available. Enter or Space activates the
+selected date's ride or activity choice.
+
+The 44 focused Training State and Home-trend Python tests passed. A synthetic
+Chromium check passed 57 assertions covering exact hover values and names,
+zero/one/multiple rides, activity routes, drag, keyboard, touch, chart controls,
+dismissal and scrolling. Synthetic hover and choice presentation were visually
+inspected; JavaScript and Pylance syntax checks passed.
+
+The subsequently approved Power destinations and individual headings in the
+JIT have not yet been implemented. They are separate from this Training State
+refinement and remain open before MILE-01 closeout.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

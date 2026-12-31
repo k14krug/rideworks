@@ -22,7 +22,6 @@
   const colors = {fitness: '#2563eb', fatigue: '#b77815', form: '#078675'};
   const classes = {calculated: 'Calculated power interval', corrected_estimate: 'Estimated FIT interval',
     session_estimate:'Estimated session power',hr_estimate: 'HR estimate', partial: 'Partial power', unavailable: 'Stress unavailable'};
-  const selectedEvidence = ride => ride.selected.method==='session_power' ? ride.session_power : ride.selected.method==='hr' ? ride.hr : ride.power;
   const stressClass = ride => ride.selected.method==='hr' && ride.hr.evidence_kind==='summary' ? 'HR summary estimate' : classes[ride.selected.status];
   const fmt = v => v == null ? 'Unavailable' : v.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const node = (tag, text, className) => {
@@ -42,33 +41,65 @@
   const tooltip = node('div',null,'training-tooltip');
   tooltip.id='training-tooltip'; tooltip.setAttribute('role','tooltip'); tooltip.hidden=true;
   document.body.append(tooltip); chart.setAttribute('aria-describedby',tooltip.id);
+  const choices = node('div',null,'training-choices');
+  choices.id='training-choices'; choices.setAttribute('role','dialog');
+  choices.setAttribute('aria-label','Choose an activity'); choices.hidden=true;
+  document.body.append(choices);
+  let choiceAnchor=null;
+  function positionOverlay(element, position) {
+    const box=element.getBoundingClientRect();
+    const x=position.x+14+box.width<=innerWidth-8?position.x+14:position.x-box.width-14;
+    const y=position.y+14+box.height<=innerHeight-8?position.y+14:position.y-box.height-14;
+    element.style.left=Math.max(8,Math.min(x,innerWidth-box.width-8))+'px';
+    element.style.top=Math.max(8,Math.min(y,innerHeight-box.height-8))+'px';
+  }
+  function hideChoices(restoreFocus=false) {
+    if(choices.hidden) return;
+    choices.hidden=true;
+    choiceAnchor=null;
+    if(restoreFocus) { chart.focus({preventScroll:true}); hideInspection(); }
+  }
+  function repositionChoices() {
+    if(choices.hidden) return;
+    const position=choiceAnchor.matrixTransform(chart.getScreenCTM());
+    if(position.x<0 || position.x>innerWidth || position.y<0 || position.y>innerHeight) hideChoices();
+    else positionOverlay(choices,position);
+  }
+  function activate(index, position) {
+    const rides=days[index].rides;
+    if(!rides.length) return;
+    if(rides.length===1) {
+      location.assign(`/activities/${encodeURIComponent(rides[0].activity_id)}`);
+      return;
+    }
+    choices.replaceChildren(node('strong','Choose an activity'));
+    for(const ride of rides) {
+      const link=node('a',ride.title);
+      link.href=`/activities/${encodeURIComponent(ride.activity_id)}`;
+      choices.append(link);
+    }
+    const close=node('button','Close'); close.type='button';
+    close.addEventListener('click',()=>hideChoices(true));
+    const anchor=chart.createSVGPoint(); anchor.x=position.x; anchor.y=position.y;
+    choiceAnchor=anchor.matrixTransform(chart.getScreenCTM().inverse());
+    choices.append(close); choices.hidden=false;
+    positionOverlay(choices,position);
+    choices.querySelector('a').focus({preventScroll:true});
+  }
   function hideInspection() {
     keyboardInspection=false;
     tooltip.hidden=true;
+    chart.style.cursor='';
     if(hoverGuide) hoverGuide.setAttribute('visibility','hidden');
     for(const point of hoverPoints) point.setAttribute('visibility','hidden');
   }
   function showInspection(index, position, keyboard=false) {
     keyboardInspection=keyboard;
-    const d=days[index]; tooltip.replaceChildren(node('strong',d.day)); tooltip.dataset.day=d.day;
-    tooltip.append(node('p',`${d.rides.length} recorded ${d.rides.length===1?'ride':'rides'} · ${fmt(d.stress)} selected model stress`),
-      node('p',`Fitness ${fmt(d.fitness)} · Fatigue ${fmt(d.fatigue)} · Form ${fmt(d.form)} (start of day)`));
-    if(d.no_record) tooltip.append(node('p','No recorded ride; rest is not established.'));
-    for(const ride of d.rides) {
-      const evidence=selectedEvidence(ride);
-      const formats=ride.selected.stress==null?[...new Set(ride.hr_candidates.map(c=>c.source?.format).filter(Boolean))].join(', '):evidence.source?.format;
-      tooltip.append(node('p',ride.title,'training-tooltip-title'),
-        node('p',`${stressClass(ride)}${ride.selected.stress==null?'':` · ${fmt(ride.selected.stress)} stress`}${formats?` · ${ride.selected.stress==null?'Evidence: ':''}${formats}`:''}`));
-    }
-    if(d.rides.some(r=>r.selected.method==='hr' && r.hr.evidence_kind==='summary')) tooltip.append(node('p','HR summary: active coverage and pause treatment unverified.'));
-    if(d.rides.some(r=>r.selected.method==='session_power')) tooltip.append(node('p','Session power estimate: representativeness and pause semantics unverified.'));
-    if(d.unscored) tooltip.append(node('p',`${d.unscored} ${d.unscored===1?'ride':'rides'}: Stress unavailable. Zero numeric model contribution.`));
+    const d=days[index]; tooltip.replaceChildren(node('strong',`Fitness ${fmt(d.fitness)}`)); tooltip.dataset.day=d.day;
+    for(const ride of d.rides) tooltip.append(node('p',ride.title,'training-tooltip-title'));
+    chart.style.cursor=d.rides.length?'pointer':'';
     tooltip.hidden=false;
-    const box=tooltip.getBoundingClientRect();
-    const x=position.x+14+box.width<=innerWidth-8?position.x+14:position.x-box.width-14;
-    const y=position.y+14+box.height<=innerHeight-8?position.y+14:position.y-box.height-14;
-    tooltip.style.left=Math.max(8,Math.min(x,innerWidth-box.width-8))+'px';
-    tooltip.style.top=Math.max(8,Math.min(y,innerHeight-box.height-8))+'px';
+    positionOverlay(tooltip,position);
     hoverGuide.setAttribute('x1',px(index));hoverGuide.setAttribute('x2',px(index));
     hoverGuide.setAttribute('visibility','visible');
     for(const point of hoverPoints) {
@@ -88,6 +119,8 @@
   function nearest(point) {
     return Math.max(first,Math.min(days.length-1,first+Math.round((point.x-left)/plotWidth*(days.length-1-first))));
   }
+  const inPlot = point => point.x>=left && point.x<=left+plotWidth &&
+    point.y>=geometry.top && point.y<=geometry.stripBottom+15;
   function render() {
     hideInspection();
     const day = days[selected], lines = enabled(), visible = days.slice(first);
@@ -145,7 +178,7 @@
       const i=first+Math.round((days.length-1-first)*tick/tickCount);
       svg('text',{x:px(i),y:height-12,'text-anchor':tick===0?'start':tick===tickCount?'end':'middle'},days[i].day);
     }
-    chart.setAttribute('aria-label', `${day.day}. Fitness ${fmt(day.fitness)}, Fatigue ${fmt(day.fatigue)}, Form ${fmt(day.form)}. Arrow keys change date.`);
+    chart.setAttribute('aria-label', `${day.day}. Fitness ${fmt(day.fitness)}, Fatigue ${fmt(day.fatigue)}, Form ${fmt(day.form)}. Arrow keys change date; Enter opens recorded rides.`);
     document.querySelector('#training-chart-readout').textContent = `${day.day} · ${fmt(day.stress)} selected stress · ${day.rides.length} recorded rides${day.early_history_provisional ? ' · early model history provisional' : ''}`;
     document.querySelector('#training-day-heading').textContent = `Selected day · ${day.day}`;
     const detail=document.querySelector('#training-day-detail'); detail.replaceChildren(node('p', `${fmt(day.stress)} selected model stress`));
@@ -174,22 +207,44 @@
   }
   function select(index) { selected=Math.max(first,Math.min(days.length-1,index)); render(); }
   function pointer(event) { select(nearest(chartPosition(event))); }
+  let pressed = null;
   chart.addEventListener('pointerdown',event=>{
-    pointer(event);chart.focus();
-    showInspection(selected,{x:event.clientX,y:event.clientY});
+    pressed=event.button===0 && inPlot(chartPosition(event)) ?
+      {x:event.clientX,y:event.clientY,dragged:false} : null;
   });
   chart.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch') return;
     const point=chartPosition(event);
-    if(point.x<left || point.x>left+plotWidth || point.y<geometry.top || point.y>geometry.stripBottom+15) {hideInspection();return;}
-    if(event.buttons===1) pointer(event);
+    if(event.buttons===1 && pressed && Math.hypot(event.clientX-pressed.x,event.clientY-pressed.y)>4) pressed.dragged=true;
+    if(!inPlot(point)) {hideInspection();return;}
+    if(event.buttons===1 && pressed?.dragged) {
+      chart.focus({preventScroll:true}); pointer(event);
+    }
     showInspection(nearest(point),{x:event.clientX,y:event.clientY});
   });
-  chart.addEventListener('pointerleave',hideInspection);
-  chart.addEventListener('pointercancel',hideInspection);
-  chart.addEventListener('focus',focusedInspection);
+  chart.addEventListener('click',event=>{
+    const clicked=pressed && !pressed.dragged; pressed=null;
+    const point=chartPosition(event);
+    if(clicked && inPlot(point)) activate(nearest(point),{x:event.clientX,y:event.clientY});
+  });
+  chart.addEventListener('pointerleave',event=>{
+    if(pressed && event.buttons===1) pressed.dragged=true;
+    hideInspection();
+  });
+  chart.addEventListener('pointercancel',()=>{pressed=null;hideInspection();});
+  document.addEventListener('pointerdown',event=>{
+    if(!choices.contains(event.target)) hideChoices();
+  });
+  document.addEventListener('pointerup',event=>{
+    if(!chart.contains(event.target)) pressed=null;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !choices.hidden) {hideChoices(true);event.preventDefault();}
+  });
+  chart.addEventListener('focus',()=>{if(!pressed) focusedInspection();});
   chart.addEventListener('blur',hideInspection);
   window.addEventListener('scroll',()=>{
+    repositionChoices();
     // Focus may scroll a tall chart into view after its keyboard readout opens.
     // Keep that readout anchored; pointer inspection still dismisses on scroll.
     const bounds=chart.getBoundingClientRect();
@@ -201,6 +256,12 @@
     const movement={ArrowLeft:-1,ArrowRight:1,ArrowUp:7,ArrowDown:-7};
     if (event.key in movement) {event.preventDefault();select(selected+movement[event.key]);focusedInspection();}
     if (event.key==='Home' || event.key==='End') {event.preventDefault();select(event.key==='Home'?first:days.length-1);focusedInspection();}
+    if (event.key==='Enter' || event.key===' ') {
+      event.preventDefault();
+      const point=chart.createSVGPoint();point.x=px(selected);point.y=(geometry.top+geometry.bottom)/2;
+      const position=point.matrixTransform(chart.getScreenCTM());
+      activate(selected,{x:position.x,y:position.y});
+    }
     if(event.key==='Escape') hideInspection();
   });
   dateInput.addEventListener('change',()=>{const i=days.findIndex(d=>d.day===dateInput.value);if(i>=first)select(i);else render();});

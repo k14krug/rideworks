@@ -446,6 +446,9 @@ pre { overflow-x: auto; font-size: 13px; background: var(--background); padding:
 .training-tooltip strong { font-size:13px; }
 .training-tooltip p { margin:4px 0; }
 .training-tooltip .training-tooltip-title { color:var(--navy); margin-top:8px; }
+.training-choices { position:fixed; z-index:11; box-sizing:border-box; width:max-content; max-width:min(360px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:auto; background:white; color:var(--navy); border:1px solid #becbd9; border-radius:5px; padding:10px 12px; box-shadow:0 2px 6px #0002; font-size:12px; overflow-wrap:anywhere; }
+.training-choices[hidden] { display:none; }
+.training-choices strong, .training-choices a { display:block; margin-bottom:8px; }
 .training-hover-guide { stroke:var(--navy); stroke-width:1.2; }
 .training-hover-guide, .training-hover-point { pointer-events:none; }
 

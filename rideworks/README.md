@@ -957,8 +957,11 @@ P3-01 remain separate from passing local verification.
 `/training-state` adds exact daily Fitness (42-day), Fatigue (7-day) and prior-day
 Form. The browser-local calendar and selected date drive all three values,
 7-day changes, daily rides and trailing 7-/42-day workload. Choose 6 weeks,
-3 months, 12 months or all history; toggle lines independently. Click/touch the
-chart or focus it and use arrows/Home/End; the date input inspects exact days.
+3 months, 12 months or all history; toggle lines independently. Drag the chart,
+focus it and use arrows/Home/End, or use the date input to inspect exact days.
+Hover shows Fitness and recorded ride names. Click or tap a ride date to open
+its activity; dates with multiple rides offer a choice, and dates without rides
+do nothing. Enter or Space opens the selected date's rides from the chart.
 The page includes rider-facing method help and per-ride source/calculation detail.
 Home retains its existing content and adds a subordinate Training State link.
 

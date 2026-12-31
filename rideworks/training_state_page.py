@@ -1,5 +1,5 @@
 """Training State in the established local shell."""
-from .goals import query_zone
+from .goals import browser_zone, query_zone
 from .training_state import training_state
 from .web import shell
 from .home import fitness_chart, safe_json
@@ -47,4 +47,4 @@ def training_page(store, query=''):
 def training_home(store, zone_name, *, cache_writes=None, data=None):
     if data is None:
         data=training_state(store,zone_name,cache_writes=cache_writes)
-    return f'''<section class="panel home-training home-trend"><div class="home-panel-heading"><h2>Training State</h2><a href="/training-state">View Training State</a></div><p class="home-trend-subtitle">Fitness (42-day) · Last 6 months</p>{fitness_chart(data)}<p class="home-trend-note">Modeled cycling stress · missing stress can understate load.</p></section>'''
+    return f'''<section class="panel home-training home-trend"><div class="home-panel-heading"><h2>Training State</h2><a href="/training-state">View Training State</a></div><p class="home-trend-subtitle">Fitness (42-day) · Last 6 months</p>{fitness_chart(data,browser_zone(zone_name))}<p class="home-trend-note">Modeled cycling stress · missing stress can understate load.</p></section>'''

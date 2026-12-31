@@ -940,8 +940,10 @@ not used. Selected values retain summary-source provenance in the payload.
 
 The dashboard reuses current `virtual-power-evidence-v2` / `best-average-power-v1`
 results, the shared last-12-month Peak trend, current 42-day best, latest
-eligible ride and exact prior-six-week
-context. It recalculates cheap mileage presentation without loading raw streams
+eligible ride and exact prior-six-week context. The Home Peak trend is clipped
+to the same rolling six-calendar-month local-date window as Fitness, with
+matching month ticks; its existing line and source vertices are not recalculated.
+It recalculates cheap mileage presentation without loading raw streams
 or materializing aggregates. Pending Performance retains the existing exception
 banner and affected stale points stay suppressed. Normal sync updates Home on
 reload through the unchanged shared automatic convergence path. Insights are

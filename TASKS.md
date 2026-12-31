@@ -15,6 +15,16 @@ Only one implementation/research task should normally be `in_progress`.
 
 ## Planned work
 
+### HOME-UI-09 — Shared six-month Home chart window
+
+**Status:** in_progress.
+
+**Scope:** Align the Home Training State and 20-Minute Power cards to the same rolling six-calendar-month display window without changing calculations or dedicated pages.
+
+**Execution:** [JIT](docs/tasks/HOME-UI-09.md); `/TASK HOME-UI-09` only. HARD Analyst then Owner Dev acceptance. No production deployment authorized.
+
+---
+
 ### MILE-01 — Mileage by Year
 
 **Status:** done — Owner reports Analyst technical acceptance and confirms Owner acceptance on 2026-12-31.

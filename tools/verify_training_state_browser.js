@@ -67,31 +67,22 @@ async (page) => {
       const screen=p.matrixTransform(chart.getScreenCTM());return {x:screen.x,y:screen.y};
     },{date,region});
     await page.mouse.move(point.x,point.y);await page.locator('#training-tooltip').waitFor({state:'visible'});
-    const t=await page.locator('#training-tooltip').evaluate(el=>({day:el.dataset.day,text:el.textContent,
+    const t=await page.locator('#training-tooltip').evaluate(el=>({day:el.dataset.day,lines:[...el.children].map(n=>n.textContent),
       x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,w:el.offsetWidth,h:el.offsetHeight}));
     assert(t.day===date,'hover exact nearest day');
     assert(t.x>=7&&t.y>=7&&t.x+t.w<=1280-7&&t.y+t.h<=900-7,'hover fits viewport edges');
     assert(Math.min(Math.abs(t.x-point.x),Math.abs(t.x+t.w-point.x))<=15,'tooltip near cursor horizontally');
     assert(await page.locator('.training-hover-guide').getAttribute('visibility')==='visible','vertical hover guide visible');
     const expected=await page.evaluate(date=>JSON.parse(document.querySelector('#training-state-data').textContent).days.find(d=>d.day===date),date);
-    for(const k of ['fitness','fatigue','form'])assert(t.text.includes(expected[k].toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})),'hover '+k+' exact numeric value');
-    assert(t.text.includes('start of day'),'hover Form timing');
-    assert(t.text.includes(expected.rides.length+' recorded'),'hover ride count');
-    for(const ride of expected.rides){
-      assert(t.text.includes(ride.title),'hover full ride title');
-      const candidate=ride.selected.method==='session_power'?ride.session_power:ride.selected.method==='hr'?ride.hr:ride.power;
-      if(candidate.source?.format)assert(t.text.includes(candidate.source.format),'hover selected source format');
-    }
-    if(expected.rides.some(r=>r.selected.method==='hr'&&r.hr.evidence_kind==='summary')){
-      assert(t.text.includes('HR summary estimate'),'hover summary estimate label');
-      assert(t.text.includes('active coverage and pause treatment unverified'),'hover summary uncertainty');
-    }
-    if(expected.rides.some(r=>r.selected.method==='session_power')){
-      assert(t.text.includes('Estimated session power'),'hover selected session estimate class');
-      assert(t.text.includes('representativeness and pause semantics unverified'),'hover session uncertainty');
-    }
-    if(expected.unscored)assert(t.text.includes('Stress unavailable'),'hover missing stress explicit');
+    const lines=[`Fitness ${expected.fitness.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})}`,
+      ...expected.rides.map(ride=>ride.title)];
+    assert(JSON.stringify(t.lines)===JSON.stringify(lines),'hover shows only exact Fitness and ride names');
+    assert(await page.locator('#training-chart').evaluate(el=>getComputedStyle(el).cursor)===(expected.rides.length?'pointer':'auto'),'cursor reflects activity availability');
     return point;
+  };
+  const dragTo=async point=>{
+    await page.mouse.move(point.x-8,point.y);await page.mouse.down();
+    await page.mouse.move(point.x,point.y,{steps:4});await page.mouse.up();
   };
   for(const name of ['6 weeks','3 months','12 months','All history']){
     await page.getByRole('button',{name,exact:true}).click();await page.locator('#training-chart').scrollIntoViewIfNeeded();
@@ -105,9 +96,9 @@ async (page) => {
     assert(await page.locator('.training-hover-guide').getAttribute('visibility')==='hidden','mouseleave dismisses hover guide');
   }
   for(const date of Object.values(targets)){
-    const point=await hover(date,'strip');await page.mouse.click(point.x,point.y);await sync();
+    const point=await hover(date,'strip');await dragTo(point);await sync();
     await page.mouse.move(5,5);assert(!await page.locator('#training-tooltip').isVisible(),'click overlay dismissed on leave');
-    assert(await page.locator('#training-date').inputValue()===date,'clicked selection persists after leave');
+    assert(await page.locator('#training-date').inputValue()===date,'dragged selection persists after leave');
   }
   const longest=await page.evaluate(()=>JSON.parse(document.querySelector('#training-state-data').textContent).days.filter(d=>d.rides.length).sort((a,b)=>Math.max(...b.rides.map(r=>r.title.length))-Math.max(...a.rides.map(r=>r.title.length)))[0].day);
   await hover(longest);await page.mouse.move(5,5);
@@ -137,7 +128,7 @@ async (page) => {
   }
   await page.evaluate(()=>window.scrollBy(0,40));await page.waitForTimeout(80);
   assert(await page.locator('#training-tooltip').isVisible(),'focused keyboard inspection survives chart scrolling');
-  const box=await page.locator('#training-chart').boundingBox();await page.mouse.click(box.x+box.width*.7,box.y+box.height*.4);await sync();
+  const box=await page.locator('#training-chart').boundingBox();await dragTo({x:box.x+box.width*.7,y:box.y+box.height*.4});await sync();
   await page.screenshot({path:'output/playwright/p4-02-phone-final.png',fullPage:true});
   await page.setViewportSize({width:320,height:844});await page.getByRole('button',{name:'3 months',exact:true}).click();
   await geometry(true);assert((await read()).width<=320,'small phone has no horizontal overflow');
@@ -159,8 +150,8 @@ async (page) => {
       await page.evaluate(()=>window.scrollBy(0,1));await page.waitForTimeout(80);
       assert(!await page.locator('#training-tooltip').isVisible(),'pointer inspection dismisses on scroll');
       point.y-=1;
-      await page.mouse.click(point.x,point.y);await sync();
-      assert(await page.locator('#training-date').inputValue()===point.date,'narrow pointer date selection');
+      await dragTo(point);await sync();
+      assert(await page.locator('#training-date').inputValue()===point.date,'narrow drag date selection');
       await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowLeft');await sync();
       assert(await page.locator('#training-date').inputValue()===point.date,'narrow keyboard exact date after resize');
       await page.locator('#training-chart').blur();await page.evaluate(()=>window.scrollTo(0,0));
@@ -180,15 +171,14 @@ async (page) => {
         const point=await touchPage.locator('#training-chart').evaluate((c,region)=>{
           const ds=JSON.parse(document.querySelector('#training-state-data').textContent).days;
           const first=ds.findIndex(d=>d.day===document.querySelector('#training-date').min);
-          const i=first+Math.floor((ds.length-1-first)*(region==='trend'?.35:.7)),p=c.createSVGPoint();
+          const i=ds.findIndex((d,index)=>index>=first && !d.rides.length),p=c.createSVGPoint();
           p.x=45+(c.viewBox.baseVal.width-60)*(i-first)/(ds.length-1-first);
           p.y=region==='trend'?(+c.dataset.plotTop+ +c.dataset.plotBottom)/2:+c.dataset.stripBottom-25;
           const s=p.matrixTransform(c.getScreenCTM());return {x:s.x,y:s.y,date:ds[i].day};
         },region);
+        const selected=await touchPage.locator('#training-date').inputValue();
         await touchPage.touchscreen.tap(point.x,point.y);
-        assert(await touchPage.locator('#training-date').inputValue()===point.date,'touch exact date on '+region);
-        assert((await touchPage.locator('#training-day-heading').textContent()).includes(point.date),'touch synchronizes selected-day details');
-        assert(await touchPage.locator('#training-tooltip').getAttribute('data-day')===point.date,'touch tooltip exact date');
+        assert(await touchPage.locator('#training-date').inputValue()===selected,'touch without a ride does not change selection on '+region);
       }
     }
     await context.close();

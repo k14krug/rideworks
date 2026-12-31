@@ -1,5 +1,6 @@
 """Owner-approved v2 eligibility and shared sync convergence; synthetic inputs only."""
 import json
+import re
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -79,6 +80,22 @@ class ApiPerformanceTests(TestCase):
         self.api(changed);rebuild_performance(self.store);self.assertTrue(self.result()['eligible'])
         self.summary(sport_type='Ride');self.api();rebuild_performance(self.store)
         self.assertEqual(self.result()['reason'],'outdoor_ride_excluded')
+
+    def test_activity_list_uses_api_eligibility_and_stream_freshness(self):
+        def displayed():
+            html = Application(self.store.data_dir).get('/activities')[2].decode()
+            anchor = re.search(r'<a class="activity-row" href="/activities/' + self.only + r'">(.*?)</a>', html)
+            self.assertIsNotNone(anchor)
+            return re.search(r'<span class="row-best20">(.*?)</span>', anchor.group(1)).group(1)
+
+        self.api();rebuild_performance(self.store)
+        self.assertEqual(displayed(), f"{self.result()['rounded_watts']} W")
+        self.api(dict(time=stream(list(range(1201))), watts=stream([230]*1201)))
+        self.assertEqual(displayed(), '—')
+        rebuild_performance(self.store)
+        self.assertEqual(displayed(), '230 W')
+        self.summary(device_watts=False);self.api();rebuild_performance(self.store)
+        self.assertEqual(displayed(), '—')
 
     def test_file_power_precedence_ineligible_file_not_rescued_and_no_overlap_duplicate(self):
         apply_observations(self.store,[normalize(self.observation())],321,self.now)

@@ -45,7 +45,8 @@ class CalendarDefaultsTests(unittest.TestCase):
 
     def test_first_response_and_invalid_explicit_requests(self):
         for route,key,content in [('/','home_tz','Mileage Progress'),('/plan','plan_tz','Daily rotation'),
-                                  ('/training-state','tz','Training trend'),('/settings','tz','Annual cycling mileage goal'),
+                                  ('/training-state','tz','Training trend'),('/settings','tz','Data store'),
+                                  ('/mileage','tz','Annual cycling mileage goal'),
                                   ('/activities','tz','Synthetic year boundary')]:
             status,_,body=self.app.get(route);self.assertEqual(status,200)
             html=body.decode();self.assertIn(content,html)
@@ -83,7 +84,7 @@ class CalendarDefaultsTests(unittest.TestCase):
             with self.subTest(stamp=stamp),ExitStack() as stack:
                 for module in ('dashboard','planning','training_state','settings'):
                     stack.enter_context(patch('rideworks.'+module+'.datetime',Clock))
-                for route,key in [('/','home_tz'),('/plan','plan_tz'),('/training-state','tz'),('/settings','tz'),('/activities','tz')]:
+                for route,key in [('/','home_tz'),('/plan','plan_tz'),('/training-state','tz'),('/settings','tz'),('/mileage','tz'),('/activities','tz')]:
                     self.assertEqual(self.app.get(route)[2],self.app.get(route+'?'+urlencode({key:DEFAULT_TIMEZONE}))[2])
                 for zone in (DEFAULT_TIMEZONE,'UTC','Asia/Tokyo'):
                     expected=now.astimezone(ZoneInfo(zone)).date().isoformat()
@@ -92,7 +93,7 @@ class CalendarDefaultsTests(unittest.TestCase):
                     training=payload(self.app.get('/training-state?'+urlencode({'tz':zone}))[2].decode(),'training-state-data')
                     self.assertEqual(home['today'],expected);self.assertEqual(plan['today'],expected)
                     self.assertEqual(training['today'],expected)
-                    self.assertIn('goal · '+expected[:4],self.app.get('/settings?'+urlencode({'tz':zone}))[2].decode())
+                    self.assertIn('Goal for '+expected[:4]+':',self.app.get('/mileage?'+urlencode({'tz':zone}))[2].decode())
 
     def test_missing_zone_uses_la_filter_day_without_changing_source_instants(self):
         with Store(self.root) as store:

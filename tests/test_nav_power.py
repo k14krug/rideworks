@@ -16,6 +16,7 @@ class Page(HTMLParser):
         self.links = []
         self.ids = {}
         self.tags = {}
+        self.html = html
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
@@ -58,12 +59,16 @@ class PowerNavigationTests(unittest.TestCase):
                 links = {a['href']: a for a in page.links}
                 self.assertIn('/performance', links)
                 self.assertIn('/performance?curve=1', links)
+                self.assertIn('/performance/ftp', links)
                 self.assertNotIn('aria-current', links['/performance'])
                 self.assertNotIn('aria-current', links['/performance?curve=1'])
+                self.assertEqual(links['/performance/ftp'].get('aria-current'),
+                                 'page' if route == '/performance/ftp' else None)
                 self.assertEqual(page.ids['power-nav-label']['class'], 'nav-power-heading')
                 self.assertEqual(page.tags['power-nav'], 'details')
                 self.assertEqual(page.tags['power-nav-label'], 'summary')
                 self.assertNotIn('open', page.ids['power-nav'])
+                self.assertIn('</svg>Mileage</a>', page.html)
 
     def test_direct_urls_select_the_matching_view_and_current_link(self):
         cases = [('/performance', False), ('/performance?curve=0', False),
@@ -77,12 +82,25 @@ class PowerNavigationTests(unittest.TestCase):
                 other = '/performance' if curve else '/performance?curve=1'
                 self.assertEqual(links[selected].get('aria-current'), 'page')
                 self.assertNotIn('aria-current', links[other])
+                self.assertNotIn('aria-current', links['/performance/ftp'])
                 self.assertNotIn('open', page.ids['power-nav'])
                 self.assertIn('is-current', page.ids['power-nav']['class'])
                 self.assertEqual('hidden' in page.ids['performance-history-mode'], curve)
                 self.assertEqual('hidden' in page.ids['power-curve-panel'], not curve)
                 self.assertIn('performance-points', page.ids)
                 self.assertIn('power-curve-data', page.ids)
+                title = 'Power Curve' if curve else '20-Minute Power History'
+                self.assertIn(f'<title>{title} · RideWorks</title>', page.html)
+                self.assertIn(f'<h1 id="power-page-heading">{title}</h1>', page.html)
+                self.assertNotIn('<p><a href="/performance/ftp">', page.html)
+
+    def test_related_power_breadcrumb_and_mileage_titles(self):
+        ftp = self.page('/performance/ftp').html
+        self.assertIn('<span>Power</span> / FTP', ftp)
+        self.assertIn('<title>FTP · RideWorks</title>', ftp)
+        self.assertIn('<h1>FTP</h1>', ftp)
+        self.assertIn('<h1>Mileage by Year</h1>', self.page('/mileage').html)
+        self.assertIn('<h2>Mileage by Year</h2>', self.page('/').html)
 
 
 if __name__ == '__main__':

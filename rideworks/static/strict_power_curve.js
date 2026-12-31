@@ -199,10 +199,15 @@
   [selectorA,selectorB].forEach(selector=>selector.addEventListener('change',()=>{reset();render();}));
   const historyPanel=document.getElementById('performance-history-mode');
   const caption=document.querySelector('.performance-count');
+  const heading=document.getElementById('power-page-heading');
   const links=document.querySelectorAll('.nav-power [data-power-view]');
   const showView=()=>{
     const curve=new URL(location.href).searchParams.get('curve')==='1';
     panel.hidden=!curve;historyPanel.hidden=curve;
+    if(heading) {
+      heading.textContent=curve?'Power Curve':'20-Minute Power History';
+      document.title=heading.textContent+' · RideWorks';
+    }
     caption.textContent=curve?'Elapsed power-duration best efforts · Trusted Virtual Ride power evidence':caption.dataset.historyCaption;
     links.forEach(link=>{const selected=(link.dataset.powerView==='curve')===curve;link.classList.toggle('active',selected);if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
     render();

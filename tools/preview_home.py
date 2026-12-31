@@ -23,6 +23,7 @@ def main():
     p.add_argument('--data-dir',type=Path,required=True)
     p.add_argument('--long-facts',action='store_true',help='Stress wrapping with generated long contributor names and a large mileage value.')
     p.add_argument('--perf-01-peaks',action='store_true',help='Add synthetic monthly and intermediate Peak trend rides.')
+    p.add_argument('--mile-01-years',action='store_true',help='Add synthetic annual mileage and inherited goal history.')
     a=p.parse_args()
     if (a.data_dir/'rideworks.sqlite3').exists():p.error('Use a new empty preview store.')
     subprocess.run([sys.executable,str(ROOT/'tools/preview_activity_review.py'),'--data-dir',str(a.data_dir)],check=True)
@@ -59,7 +60,20 @@ def main():
                 apply_observations(store,[values],999,int(now.timestamp()))
                 stream=lambda values:dict(data=values,original_size=len(values),resolution='high',series_type='time')
                 persist(store,identity,dict(time=stream(list(range(1201))),watts=stream([watts]*1201)))
-        set_annual_goal(store,now.year,'2200')
+        if a.mile_01_years:
+            for offset in (0,1,2,4):
+                stamp=now.replace(year=now.year-offset,month=1,day=1,hour=12)
+                values=normalize(dict(id=9000+offset,name=f'Synthetic mileage {offset}',type='Ride',
+                    sport_type='Ride',start_date=stamp.isoformat(),distance=(offset+1)*1609.344,elapsed_time=1200))
+                apply_observations(store,[values],999,int(now.timestamp()))
+                stamp=now.replace(year=now.year-offset,day=min(now.day,15),hour=12)
+                values=normalize(dict(id=9100+offset,name=f'Synthetic recent mileage {offset}',type='Ride',
+                    sport_type='Ride',start_date=stamp.isoformat(),distance=(offset+2)*12*1609.344,elapsed_time=1200))
+                apply_observations(store,[values],999,int(now.timestamp()))
+            set_annual_goal(store,now.year-2,'2200')
+            set_annual_goal(store,now.year+1,'3000')
+        else:
+            set_annual_goal(store,now.year,'2200')
         rebuild_performance(store);rebuild_curves(store)
     print('Synthetic Home preview created; no personal source data used.')
 

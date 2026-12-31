@@ -99,7 +99,18 @@ def shell(title, content, *, active='activities', page_class=''):
 <title>{escape(title)} · RideWorks</title><link rel="icon" href="/static/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css"><script src="/static/review.js" defer></script><script src="/static/settings.js" defer></script><script src="/static/nav.js" defer></script></head>
 <body><div class="app-header"><a class="brand" href="/" aria-label="RideWorks Home"><img src="/static/mark.svg" alt="" width="44" height="28"><span>RideWorks</span></a></div>
-<aside class="sidebar"><nav aria-label="Main"><a href="/"{nav_state('home')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>Home</a><a href="/activities"{nav_state('activities')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M6 15l5-6 4 3 5-6"/></svg>Activities</a><a href="/segments"{nav_state('segments')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-9 5 5 6-8M4 18h16"/></svg>Segments</a><a href="/race-results"{nav_state('races')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v4c0 5-3 8-7 8S5 12 5 7ZM5 5H2v2c0 3 2 5 5 5m12-7h3v2c0 3-2 5-5 5M12 15v4m-4 2h8"/></svg>Race Results</a><details id="power-nav" class="nav-power{' is-current' if active.startswith('performance') else ''}" role="group" aria-labelledby="power-nav-label"><summary class="nav-power-heading" id="power-nav-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M6 16l4-5 4 2 6-9"/></svg>Power<svg class="nav-power-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><a href="/performance"{nav_state('performance-history')} data-power-view="history">20-Minute History</a><a href="/performance?curve=1"{nav_state('performance-curve')} data-power-view="curve">Power Curve</a></details><a href="/training-state"{nav_state('training')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 14l4-3 4 5 4-10 4 4"/></svg>Training State</a><a href="/plan"{nav_state('plan')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h3m2 3h3"/></svg>Plan</a><a href="/settings"{nav_state('settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16M2 8h6m1 8h6m1-7h6"/></svg>Settings</a></nav></aside>
+<aside class="sidebar"><nav aria-label="Main">
+<a href="/"{nav_state('home')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>Home</a>
+<a href="/activities"{nav_state('activities')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M6 15l5-6 4 3 5-6"/></svg>Activities</a>
+<a href="/mileage"{nav_state('mileage')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M5 15l4-4 4 2 6-8"/></svg>Mileage</a>
+<a href="/segments"{nav_state('segments')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-9 5 5 6-8M4 18h16"/></svg>Segments</a>
+<a href="/race-results"{nav_state('races')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v4c0 5-3 8-7 8S5 12 5 7ZM5 5H2v2c0 3 2 5 5 5m12-7h3v2c0 3-2 5-5 5M12 15v4m-4 2h8"/></svg>Race Results</a>
+<details id="power-nav" class="nav-power{' is-current' if active.startswith('performance') else ''}" role="group" aria-labelledby="power-nav-label">
+<summary class="nav-power-heading" id="power-nav-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M6 16l4-5 4 2 6-9"/></svg>Power<svg class="nav-power-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+<div class="nav-power-menu"><a href="/performance"{nav_state('performance-history')} data-power-view="history">20-Minute History</a><a href="/performance?curve=1"{nav_state('performance-curve')} data-power-view="curve">Power Curve</a><a href="/performance/ftp"{nav_state('performance-ftp')}>FTP</a></div></details>
+<a href="/training-state"{nav_state('training')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 14l4-3 4 5 4-10 4 4"/></svg>Training State</a>
+<a href="/plan"{nav_state('plan')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 14h3m2 3h3"/></svg>Plan</a>
+<a href="/settings"{nav_state('settings')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16M2 8h6m1 8h6m1-7h6"/></svg>Settings</a></nav></aside>
 <main>{content}</main></body></html>'''
 
 
@@ -117,7 +128,7 @@ def relative_effort_ratings(store):
     return for_store(store)
 
 
-def activities_page(store, query_string=''):
+def activities_page(store, query_string='', *, performance):
     result = browse(store, query_string)
     rows, query = result['rows'], result['query']
     from .strava_effort import chip as effort_chip
@@ -153,6 +164,8 @@ def activities_page(store, query_string=''):
         }
         from .segments import tracked_counts, tracked_link
         segment_counts = tracked_counts(store, identities)
+        best20 = {entry['activity_id']: entry['rounded_watts']
+                  for entry in performance['results'] if entry['eligible']}
         items = []
         for row in rows:
             origin = f'<p class="title-origin">{escape(row["title_origin"])}</p>' if row['title_source'] is None else ''
@@ -162,14 +175,16 @@ def activities_page(store, query_string=''):
             power, power_source = average_power(row)
             power_context = power_source['context'] if power_source else 'Average power unavailable'
             power_text = 'Unavailable' if power is None else f'{power:,g} W'
+            best20_watts = best20.get(row['activity_id'])
+            best20_text = '—' if best20_watts is None else f'{best20_watts:,} W'
             race = race_values.get(row['activity_id'])
             score = race['race_score'] if race else None
             race_watts = race['avg_watts'] if race else None
             score_text = '—' if score is None else str(score)
             race_power_text = '—' if race_watts is None else f'{race_watts} W'
             tracked = tracked_link(row['activity_id'], segment_counts.get(row['activity_id'], 0))
-            items.append(f'''<li class="activity-result-row"><a class="activity-row" href="/activities/{escape(row['activity_id'], quote=True)}"><div class="row-date">{browser_time(row, compact=True)}</div><span class="row-effort">{effort_chip(ratings.get(row['activity_id']))}</span><div class="row-identity"><h2>{escape(row['title'])}</h2>{origin}<span class="row-type">{escape(types)}</span></div><span class="row-distance" title="{escape(distance_context, quote=True)}">{distance(row['distance'])}</span><span class="row-duration" title="{escape(duration_context, quote=True)}">{duration(row['duration'])}</span><span class="row-power" title="{escape(power_context, quote=True)}">{power_text}</span><span class="row-race-score">{escape(score_text)}</span><span class="row-race-power" title="Zwift screenshot race average">{escape(race_power_text)}</span></a><span class="row-segments"><span class="row-segments-label">Segments</span>{tracked}</span></li>''')
-        columns = '<div class="activity-columns" aria-hidden="true"><span>Date</span><span>Effort</span><span>Ride</span><span>Distance</span><span>Duration</span><span>Activity avg Pwr</span><span>Racing Score</span><span>Race avg W</span><span>Segments</span></div>'
+            items.append(f'''<li class="activity-result-row"><a class="activity-row" href="/activities/{escape(row['activity_id'], quote=True)}"><div class="row-date">{browser_time(row, compact=True)}</div><span class="row-effort">{effort_chip(ratings.get(row['activity_id']))}</span><div class="row-identity"><h2>{escape(row['title'])}</h2>{origin}<span class="row-type">{escape(types)}</span></div><span class="row-distance" title="{escape(distance_context, quote=True)}">{distance(row['distance'])}</span><span class="row-duration" title="{escape(duration_context, quote=True)}">{duration(row['duration'])}</span><span class="row-power" title="{escape(power_context, quote=True)}">{power_text}</span><span class="row-best20">{best20_text}</span><span class="row-race-score">{escape(score_text)}</span><span class="row-race-power" title="Zwift screenshot race average">{escape(race_power_text)}</span></a><span class="row-segments"><span class="row-segments-label">Segments</span>{tracked}</span></li>''')
+        columns = '<div class="activity-columns" aria-hidden="true"><span>Date</span><span>Effort</span><span>Ride</span><span>Distance</span><span>Duration</span><span>Activity avg Pwr</span><span>Best 20m Pwr</span><span>Racing Score</span><span>Race avg W</span><span>Segments</span></div>'
         body = '<section class="panel activity-results">' + columns + '<ul class="activity-list panel">' + ''.join(items) + '</ul></section>'
     count = result['count']
     first = result['start'] + 1 if count else 0
@@ -239,7 +254,7 @@ def recent_context_panel(context):
             else:
                 rows += [(f'{name} evidence kind','File-backed power'),(f'{name} Source ID',point['source_id']),
                          (f'{name} extraction ID',point['extraction_id'])]
-    return f'''<section class="recent-context" aria-labelledby="recent-context-title" data-recent-status="{'available' if prior else 'unavailable'}"><div class="recent-heading"><h3 id="recent-context-title">Compared with previous 6 weeks</h3><a id="recent-performance" href="/performance">View Performance</a></div>{values}{difference}{contribution}<p class="recent-note">{escape(note)}</p><details id="recent-context-details"><summary>Comparison details</summary>{detail_rows(rows)}<p>The prior window is (Activity start − 42 days, Activity start), with both endpoints excluded. The current Activity is excluded from its own baseline. Only current Performance-eligible results with absolute Activity times participate. Highest raw watts win; exact ties use earliest Activity start, then Activity ID. The displayed watt difference subtracts the two displayed whole-watt values; raw averages remain above for inspection and baseline selection. No source summaries or older period bests substitute.</p></details></section>'''
+    return f'''<section class="recent-context" aria-labelledby="recent-context-title" data-recent-status="{'available' if prior else 'unavailable'}"><div class="recent-heading"><h3 id="recent-context-title">Compared with previous 6 weeks</h3><a id="recent-performance" href="/performance">View Power History</a></div>{values}{difference}{contribution}<p class="recent-note">{escape(note)}</p><details id="recent-context-details"><summary>Comparison details</summary>{detail_rows(rows)}<p>The prior window is (Activity start − 42 days, Activity start), with both endpoints excluded. The current Activity is excluded from its own baseline. Only current Performance-eligible results with absolute Activity times participate. Highest raw watts win; exact ties use earliest Activity start, then Activity ID. The displayed watt difference subtracts the two displayed whole-watt values; raw averages remain above for inspection and baseline selection. No source summaries or older period bests substitute.</p></details></section>'''
 
 
 def chart_legend():
@@ -614,8 +629,9 @@ def performance_page(store, nonce='', query=''):
         notices.append(f"{view['unknown_timezones']:,} results have source dates with unknown timezones: available in period views, unavailable for exact timed-window summaries.")
     history_caption = f'20-minute power · {len(points):,} eligible ride results · Virtual Ride power evidence'
     caption = 'Power-duration best efforts · Trusted Virtual Ride power evidence' if curve_mode else history_caption
-    return shell('Performance', f'''<header><h1>Performance</h1><p class="performance-count" data-history-caption="{escape(history_caption, quote=True)}">{caption}</p></header>
-<p><a href="/performance/ftp">FTP History &amp; comparison</a></p><div id="performance-history-mode"{' hidden' if curve_mode else ''}>{chart}
+    title = 'Power Curve' if curve_mode else '20-Minute Power History'
+    return shell(title, f'''<header><h1 id="power-page-heading">{title}</h1><p class="performance-count" data-history-caption="{escape(history_caption, quote=True)}">{caption}</p></header>
+<div id="performance-history-mode"{' hidden' if curve_mode else ''}>{chart}
 <p class="performance-notice">{escape(' '.join(notices))}</p>
 <details class="panel performance-policy"><summary>Eligibility &amp; method</summary>
 <p>Virtual Ride file-backed power has precedence. When no file-backed power evidence exists, current Strava API time/watts streams may qualify if device watts are confirmed, both streams are high resolution and full length, and valid timing/power supports a complete window. Power presence alone does not establish measured origin. Outdoor Ride power remains excluded.</p>
@@ -659,7 +675,7 @@ class Application:
             if name in ASSETS:
                 return 200, ASSETS[name], (STATIC / name).read_bytes()
         key = 'home_tz' if path == '/' else 'plan_tz' if path == '/plan' or path.startswith('/activities/') else 'tz'
-        zone = query_zone(url.query, key)
+        zone = query_zone(url.query, key, max_num_fields=100 if path == '/mileage' else 20)
         curve_invalid = (path == '/performance' or path.startswith('/activities/')) and query_zone(url.query, 'curve_tz') is None
         if zone is None or curve_invalid:
             return 400, 'text/html', shell('Invalid timezone', '<h1>Invalid timezone</h1><p>Supply one valid timezone or omit the timezone parameter to use America/Los_Angeles.</p>').encode()
@@ -717,10 +733,19 @@ class Application:
                 from .planning_page import plan_page
                 return 200, 'text/html', self.page(store, plan_page(store,url.query,self.settings.nonce), display_zone=zone.key)
             if path == '/activities':
-                return 200, 'text/html', self.page(store, activities_page(store, url.query), display_zone=zone.key)
+                performance = performance_history(store)
+                html = activities_page(store, url.query, performance=performance)
+                return 200, 'text/html', self.page(store, html, display_zone=zone.key, performance=performance)
             if path == '/training-state':
                 from .training_state_page import training_page
                 return 200, 'text/html', self.page(store, training_page(store,url.query), display_zone=zone.key)
+            if path == '/mileage':
+                from .mileage_page import mileage_page
+                try:
+                    html = mileage_page(store, zone.key, self.settings, url.query)
+                except ValueError as error:
+                    return 400, 'text/plain', str(error).encode()
+                return 200, 'text/html', self.page(store, html, display_zone=zone.key)
             if path == '/performance/ftp':
                 from .ftp_page import page
                 return 200, 'text/html', self.page(store, page(store,self.settings.nonce), display_zone=DEFAULT_TIMEZONE)
@@ -981,9 +1006,9 @@ class Application:
                 html = page(store,self.settings.nonce,message=str(exc),draft=values)
                 return 400,{'Content-Type':'text/html; charset=utf-8'},self.page(store,html)
 
-    def page(self, store, html, *, display_zone=DEFAULT_TIMEZONE):
+    def page(self, store, html, *, display_zone=DEFAULT_TIMEZONE, performance=None):
         html = html.replace('<html lang="en">', f'<html lang="en" data-display-timezone="{escape(display_zone, quote=True)}">', 1)
-        pending = performance_history(store)['pending']
+        pending = (performance_history(store) if performance is None else performance)['pending']
         if pending:
             noun = 'Activity needs' if pending == 1 else 'Activities need'
             banner = f'''<section class="performance-update" role="status" aria-label="Performance update incomplete">

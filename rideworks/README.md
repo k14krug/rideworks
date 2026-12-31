@@ -880,12 +880,24 @@ at `/activities`; Activity Review URLs remain `/activities/<id>`. The brand link
 opens Home. Old root browser-filter bookmarks redirect to the matching
 `/activities` query.
 
-Set, update or clear the current rider-local year's **Annual cycling mileage
-goal** in Settings. Targets are explicitly in miles, finite and positive, at
-most 100,000 mi. There is no default target and no generic goal engine. Schema 7
-adds only year, target miles and update time; previous-year targets remain
-separate. Goal changes use the existing POST/origin/action-nonce protections and
-an atomic write. A failed write preserves the prior target.
+The **Power** navigation opens a flyout for **20-Minute History**,
+**Power Curve** and **FTP** on desktop hover or by click, keyboard or touch.
+Select a view or press Escape to close it.
+
+Open **Mileage by Year** at `/mileage` to compare recorded annual totals and set,
+update or clear explicit annual cycling mileage goals for historical years, the
+current year or next year. Targets are positive, at most 100,000 miles. A year
+without an explicit target inherits the most recent earlier explicit goal; a
+future target is never used. The page labels inherited goals and their source
+year. Inheritance is calculated on read and does not create stored goals. With
+no earlier target, the goal is unset. The editor saves the displayed year and
+target together. Annual History also shows explicitly configured years without
+recorded mileage, with unavailable mileage and achievement shown as dashes.
+Goal changes retain the existing POST/origin/action-nonce protections and atomic
+writes.
+Comparison-year choices persist in the current browser across visits and
+restarts. An explicit comparison URL displays its own selection without
+replacing the saved choice; unavailable browser storage is reported.
 
 Virtual Ride and outdoor Ride mileage both count. Home uses the accepted
 presentation distance: understood file/session or single-TCX-lap distance first,
@@ -893,16 +905,19 @@ then current API summary distance. Unspecified CSV distance units are excluded;
 known zero remains zero. Missing distance/date and source contribution counts
 are inspectable in Mileage evidence & calendar boundaries.
 
-Home defaults to `America/Los_Angeles`; explicit `home_tz` and Settings `tz`
+Home defaults to `America/Los_Angeles`; explicit `home_tz` and Mileage `tz`
 overrides remain supported without browser redirects. YTD includes January
 1 through the current instant. Recent Mileage combines This Week (actual miles
 since local Monday) and Last 7 Days (today and the six preceding local dates),
 including the neutral comparison with the preceding seven days. The dashboard
 has three summary cards; mileage values sit side by side on desktop and stack
-on phone. Annual goal information stays in Mileage Progress.
+on phone. The compact Mileage by Year card retains its rolling month window;
+the dedicated page provides the full-year comparison and historical table.
+Both charts connect recorded cumulative mileage points with straight lines,
+use matching colors for each year, and show recorded totals at their endpoints.
 Supported source dates with unknown timezone keep their source date.
 
-Annual goal information lives only in Mileage Progress. Completed Monday–Sunday
+Completed Monday–Sunday
 bars show actual miles. The outlined current bar shows actual Monday-through-today
 mileage and matches This Week Miles. The green line alone shows needed average
 miles/week to December 31.
@@ -910,7 +925,8 @@ Each completed-week point uses cumulative actual YTD mileage through Sunday;
 the current point uses YTD through today. Needed average is remaining goal miles
 multiplied by seven, divided by remaining calendar days after that day. Goal met
 means zero; no remaining time with miles remaining means Unavailable. Points
-before the current goal year are unavailable; prior-year targets are not reused.
+before the current goal year are unavailable; the current effective target may
+be inherited from an earlier explicit year.
 The same actual current-week total appears in the bar, top card and diagnostic payload.
 Bars/points show an immediate miles-only tooltip on pointer enter/move or keyboard
 focus, with immediate leave/blur dismissal and no native delayed SVG titles.
@@ -941,8 +957,11 @@ P3-01 remain separate from passing local verification.
 `/training-state` adds exact daily Fitness (42-day), Fatigue (7-day) and prior-day
 Form. The browser-local calendar and selected date drive all three values,
 7-day changes, daily rides and trailing 7-/42-day workload. Choose 6 weeks,
-3 months, 12 months or all history; toggle lines independently. Click/touch the
-chart or focus it and use arrows/Home/End; the date input inspects exact days.
+3 months, 12 months or all history; toggle lines independently. Drag the chart,
+focus it and use arrows/Home/End, or use the date input to inspect exact days.
+Hover shows Fitness and recorded ride names. Click or tap a ride date to open
+its activity; dates with multiple rides offer a choice, and dates without rides
+do nothing. Enter or Space opens the selected date's rides from the chart.
 The page includes rider-facing method help and per-ride source/calculation detail.
 Home retains its existing content and adds a subordinate Training State link.
 

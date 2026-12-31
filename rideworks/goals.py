@@ -27,9 +27,9 @@ def target_miles(text):
     return value
 
 
-def query_zone(query, key='tz'):
+def query_zone(query, key='tz', *, max_num_fields=20):
     try:
-        values = parse_qs(query, keep_blank_values=True, max_num_fields=20).get(key, [DEFAULT_TIMEZONE])
+        values = parse_qs(query, keep_blank_values=True, max_num_fields=max_num_fields).get(key, [DEFAULT_TIMEZONE])
         return browser_zone(values[0]) if len(values) == 1 else None
     except ValueError:
         return None
@@ -38,6 +38,13 @@ def query_zone(query, key='tz'):
 def annual_goal(store, year):
     row = store.connection.execute('SELECT * FROM annual_mileage_goals WHERE year=?', (year,)).fetchone()
     return dict(row) if row else None
+
+
+def effective_annual_goal(store, year):
+    row = store.connection.execute(
+        'SELECT * FROM annual_mileage_goals WHERE year<=? ORDER BY year DESC LIMIT 1', (year,)
+    ).fetchone()
+    return dict(row) | {'inherited': row['year'] != year} if row else None
 
 
 def set_annual_goal(store, year, text):

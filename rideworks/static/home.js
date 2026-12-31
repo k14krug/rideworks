@@ -64,6 +64,73 @@
       }
     });
   });
+  const mileageYears = document.querySelector('.mileage-years');
+  if (mileageYears) {
+    const key = 'rideworks.mileageComparisonYears';
+    const notice = document.getElementById('mileage-selection-notice');
+    const warn = message => { notice.textContent = message; notice.hidden = false; };
+    const params = new URLSearchParams(location.search);
+    if (params.has('selection_unavailable')) warn('Year selection could not be saved in this browser.');
+    if (params.has('selection_missing')) warn('Some saved comparison years are no longer available.');
+    if (!params.has('compare')) {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved !== null) {
+          const years = JSON.parse(saved);
+          if (!Array.isArray(years) || !years.every(year => typeof year === 'string' && /^\d{1,4}$/.test(year))) {
+            throw new TypeError('Invalid saved comparison years');
+          }
+          const available = new Set([...mileageYears.querySelectorAll('input[name="years"]')].map(input => input.value));
+          const url = new URL(location.href);
+          url.searchParams.set('compare', '1');
+          url.searchParams.delete('years');
+          years.forEach(year => { if (available.has(year)) url.searchParams.append('years', year); });
+          if (years.some(year => !available.has(year))) url.searchParams.set('selection_missing', '1');
+          location.replace(url);
+        }
+      } catch {
+        warn('Saved year selection could not be read in this browser. Choose years again.');
+      }
+    }
+    mileageYears.addEventListener('submit', () => {
+      try {
+        const years = [...mileageYears.querySelectorAll('input[name="years"]:checked')].map(input => input.value);
+        localStorage.setItem(key, JSON.stringify(years));
+      } catch {
+        const field = document.createElement('input');
+        field.type = 'hidden'; field.name = 'selection_unavailable'; field.value = '1';
+        mileageYears.appendChild(field);
+      }
+    });
+  }
+  const goalForm = document.getElementById('annual-goal-form');
+  if (goalForm) {
+    const saved = JSON.parse(document.getElementById('annual-goals-data').textContent);
+    const goalYear = goalForm.elements.namedItem('year');
+    const target = goalForm.elements.namedItem('target_miles');
+    const state = document.getElementById('annual-goal-state');
+    const clear = document.getElementById('clear-annual-goal');
+    const showGoal = () => {
+      if (!/^[0-9]{1,4}$/.test(goalYear.value) || !goalYear.checkValidity()) {
+        state.textContent = 'Enter a valid goal year.';
+        target.value = '';
+        clear.hidden = true;
+        return;
+      }
+      const year = Number(goalYear.value);
+      const goal = saved.find(item => item.year <= year);
+      const explicit = goal && goal.year === year;
+      state.textContent = `Goal for ${year}: ` + (goal ?
+        `Target: ${goal.target_miles} mi · ${explicit ? 'explicitly saved' : `inherited from ${goal.year}`}` :
+        'No annual target set.');
+      target.value = explicit ? goal.target_miles : '';
+      clear.hidden = !explicit;
+      clear.elements.namedItem('year').value = year;
+      clear.querySelector('button').textContent = `Clear explicit goal for ${year}`;
+    };
+    goalYear.addEventListener('input', showGoal);
+    showGoal();
+  }
 })();
 
 {

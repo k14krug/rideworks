@@ -15,6 +15,16 @@ Only one implementation/research task should normally be `in_progress`.
 
 ## Planned work
 
+### MILE-01 — Mileage by Year
+
+**Status:** done — Owner reports Analyst technical acceptance and confirms Owner acceptance on 2026-12-31.
+
+**Scope:** Dedicated annual mileage page, compact Home summary, relocated goal editor, and read-time inheritance of earlier configured goals.
+
+**Execution:** [JIT](docs/tasks/MILE-01.md); `/TASK MILE-01` only. Analyst and Owner acceptance reported; no production deployment authorized.
+
+---
+
 ### PERF-01 — 20-minute Peak trend
 
 **Status:** done — Analyst and Owner acceptance gates cleared on 2026-12-30; no production deployment authorized.

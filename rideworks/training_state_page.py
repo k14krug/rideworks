@@ -36,7 +36,7 @@ def training_page(store, query=''):
 <svg id="training-chart" viewBox="0 0 1000 770" tabindex="0" role="group" aria-label="Daily training trend. Left and right arrows select a date; Home and End select range endpoints."></svg>
 <p id="training-chart-readout" class="training-readout"></p>
 <p class="training-strip-legend"><span class="training-power">Power</span><span class="training-hr">HR estimate</span><span class="training-partial">Partial / mixed</span><span>× Unscored ride</span> · daily selected stress</p>
-<p class="training-keyboard">Click or touch to select a day. Use arrow keys on the chart, or choose an exact date.</p></section>
+<p class="training-keyboard">Click a ride date to open its activity. Drag or use arrow keys on the chart, or choose an exact date.</p></section>
 <div class="training-lower"><section class="panel"><h2 id="training-day-heading">Selected day</h2><div id="training-day-detail" aria-live="polite"></div></section>
 <section class="panel"><h2>Recent workload</h2><div id="training-workload"></div><p>Stress points and observed kJ have different meanings. Subtotals reflect recorded evidence; omissions do not assert zero effort.</p></section></div>
 <noscript>Enable JavaScript for the interactive trend and exact daily inspection.</noscript>'''

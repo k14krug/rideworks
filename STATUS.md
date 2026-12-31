@@ -4,7 +4,7 @@
 **Current task:** MILE-01 — Mileage by Year.
 **State:** `ready_for_review` — implementation complete; HARD Analyst review required.
 **Branch:** `task/mile-01-mileage-by-year`.
-**PR:** Draft to be opened.
+**PR:** #74 (draft).
 **Verification:** 699 full regression tests, 68 focused tests, and synthetic desktop/mobile browser checks passed; see [MILE-01 report](reports/MILE-01/implementation.md).
 **Next action:** Analyst technical review, then Owner running-Dev acceptance. No production deployment authorized.
 **Previous accepted task:** PERF-01 done; PR #73 merged as `a16f203`. No production deployment authorized.

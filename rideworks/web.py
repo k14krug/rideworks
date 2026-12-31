@@ -128,7 +128,7 @@ def relative_effort_ratings(store):
     return for_store(store)
 
 
-def activities_page(store, query_string=''):
+def activities_page(store, query_string='', *, performance):
     result = browse(store, query_string)
     rows, query = result['rows'], result['query']
     from .strava_effort import chip as effort_chip
@@ -164,6 +164,8 @@ def activities_page(store, query_string=''):
         }
         from .segments import tracked_counts, tracked_link
         segment_counts = tracked_counts(store, identities)
+        best20 = {entry['activity_id']: entry['rounded_watts']
+                  for entry in performance['results'] if entry['eligible']}
         items = []
         for row in rows:
             origin = f'<p class="title-origin">{escape(row["title_origin"])}</p>' if row['title_source'] is None else ''
@@ -173,14 +175,16 @@ def activities_page(store, query_string=''):
             power, power_source = average_power(row)
             power_context = power_source['context'] if power_source else 'Average power unavailable'
             power_text = 'Unavailable' if power is None else f'{power:,g} W'
+            best20_watts = best20.get(row['activity_id'])
+            best20_text = '—' if best20_watts is None else f'{best20_watts:,} W'
             race = race_values.get(row['activity_id'])
             score = race['race_score'] if race else None
             race_watts = race['avg_watts'] if race else None
             score_text = '—' if score is None else str(score)
             race_power_text = '—' if race_watts is None else f'{race_watts} W'
             tracked = tracked_link(row['activity_id'], segment_counts.get(row['activity_id'], 0))
-            items.append(f'''<li class="activity-result-row"><a class="activity-row" href="/activities/{escape(row['activity_id'], quote=True)}"><div class="row-date">{browser_time(row, compact=True)}</div><span class="row-effort">{effort_chip(ratings.get(row['activity_id']))}</span><div class="row-identity"><h2>{escape(row['title'])}</h2>{origin}<span class="row-type">{escape(types)}</span></div><span class="row-distance" title="{escape(distance_context, quote=True)}">{distance(row['distance'])}</span><span class="row-duration" title="{escape(duration_context, quote=True)}">{duration(row['duration'])}</span><span class="row-power" title="{escape(power_context, quote=True)}">{power_text}</span><span class="row-race-score">{escape(score_text)}</span><span class="row-race-power" title="Zwift screenshot race average">{escape(race_power_text)}</span></a><span class="row-segments"><span class="row-segments-label">Segments</span>{tracked}</span></li>''')
-        columns = '<div class="activity-columns" aria-hidden="true"><span>Date</span><span>Effort</span><span>Ride</span><span>Distance</span><span>Duration</span><span>Activity avg Pwr</span><span>Racing Score</span><span>Race avg W</span><span>Segments</span></div>'
+            items.append(f'''<li class="activity-result-row"><a class="activity-row" href="/activities/{escape(row['activity_id'], quote=True)}"><div class="row-date">{browser_time(row, compact=True)}</div><span class="row-effort">{effort_chip(ratings.get(row['activity_id']))}</span><div class="row-identity"><h2>{escape(row['title'])}</h2>{origin}<span class="row-type">{escape(types)}</span></div><span class="row-distance" title="{escape(distance_context, quote=True)}">{distance(row['distance'])}</span><span class="row-duration" title="{escape(duration_context, quote=True)}">{duration(row['duration'])}</span><span class="row-power" title="{escape(power_context, quote=True)}">{power_text}</span><span class="row-best20">{best20_text}</span><span class="row-race-score">{escape(score_text)}</span><span class="row-race-power" title="Zwift screenshot race average">{escape(race_power_text)}</span></a><span class="row-segments"><span class="row-segments-label">Segments</span>{tracked}</span></li>''')
+        columns = '<div class="activity-columns" aria-hidden="true"><span>Date</span><span>Effort</span><span>Ride</span><span>Distance</span><span>Duration</span><span>Activity avg Pwr</span><span>Best 20m Pwr</span><span>Racing Score</span><span>Race avg W</span><span>Segments</span></div>'
         body = '<section class="panel activity-results">' + columns + '<ul class="activity-list panel">' + ''.join(items) + '</ul></section>'
     count = result['count']
     first = result['start'] + 1 if count else 0
@@ -729,7 +733,9 @@ class Application:
                 from .planning_page import plan_page
                 return 200, 'text/html', self.page(store, plan_page(store,url.query,self.settings.nonce), display_zone=zone.key)
             if path == '/activities':
-                return 200, 'text/html', self.page(store, activities_page(store, url.query), display_zone=zone.key)
+                performance = performance_history(store)
+                html = activities_page(store, url.query, performance=performance)
+                return 200, 'text/html', self.page(store, html, display_zone=zone.key, performance=performance)
             if path == '/training-state':
                 from .training_state_page import training_page
                 return 200, 'text/html', self.page(store, training_page(store,url.query), display_zone=zone.key)
@@ -1000,9 +1006,9 @@ class Application:
                 html = page(store,self.settings.nonce,message=str(exc),draft=values)
                 return 400,{'Content-Type':'text/html; charset=utf-8'},self.page(store,html)
 
-    def page(self, store, html, *, display_zone=DEFAULT_TIMEZONE):
+    def page(self, store, html, *, display_zone=DEFAULT_TIMEZONE, performance=None):
         html = html.replace('<html lang="en">', f'<html lang="en" data-display-timezone="{escape(display_zone, quote=True)}">', 1)
-        pending = performance_history(store)['pending']
+        pending = (performance_history(store) if performance is None else performance)['pending']
         if pending:
             noun = 'Activity needs' if pending == 1 else 'Activities need'
             banner = f'''<section class="performance-update" role="status" aria-label="Performance update incomplete">

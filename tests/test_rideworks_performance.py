@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -122,6 +123,40 @@ class PerformanceTests(unittest.TestCase):
         self.store.connection.execute('UPDATE extractions SET power_present=0 WHERE extraction_id=?',(first['extraction_id'],))
         rebuild_performance(self.store)
         self.assertEqual(self.result()['reason'],'no_native_power')
+
+    def test_activity_list_reuses_current_performance_results_without_stream_reads(self):
+        eligible = self.native(watts=170, marker=150)
+        zero = self.native(watts=0, marker=151)
+        short = self.native(count=1199, marker=152)
+        missing = self.native(marker=153)
+        self.store.connection.execute('UPDATE records SET power=NULL WHERE extraction_id=?', (missing['extraction_id'],))
+        self.store.connection.execute('UPDATE extractions SET power_present=0 WHERE extraction_id=?', (missing['extraction_id'],))
+        self.store.connection.execute('UPDATE sessions SET avg_power=NULL, max_power=NULL WHERE extraction_id=?', (missing['extraction_id'],))
+        rebuild_performance(self.store)
+        points = {p['activity_id']: p['rounded_watts'] for p in performance_history(self.store)['points']}
+
+        def displayed(html, imported):
+            anchor = re.search(r'<a class="activity-row" href="/activities/' + imported['activity_id'] + r'">(.*?)</a>', html)
+            self.assertIsNotNone(anchor)
+            return re.search(r'<span class="row-best20">(.*?)</span>', anchor.group(1)).group(1)
+
+        with patch('rideworks.web.performance_history', wraps=performance_history) as history, \
+             patch('rideworks.performance.evaluate', side_effect=AssertionError('recalculation')), \
+             patch.object(Store, 'get_source', side_effect=AssertionError('native stream loaded')), \
+             patch.object(Store, 'strava_stream_evidence', side_effect=AssertionError('API stream loaded')):
+            status, _, body = self.app.get('/activities')
+        self.assertEqual(status, 200)
+        self.assertEqual(history.call_count, 1)
+        html = body.decode()
+        self.assertEqual(displayed(html, eligible), f"{points[eligible['activity_id']]} W")
+        self.assertEqual(displayed(html, zero), '0 W')
+        self.assertEqual(displayed(html, short), '—')
+        self.assertEqual(displayed(html, missing), '—')
+
+        self.store.connection.execute('UPDATE sessions SET total_distance=12345 WHERE extraction_id=?', (eligible['extraction_id'],))
+        stale_html = self.app.get('/activities')[2].decode()
+        self.assertEqual(displayed(stale_html, eligible), '—')
+        self.assertIn('Performance update incomplete', stale_html)
 
     def test_unknown_native_timezone_is_not_guessed(self):
         first = self.native()

@@ -167,6 +167,20 @@ The 19 focused navigation and FTP tests passed. Synthetic Chromium passed
 including hover, click, keyboard, touch, browser history and no-JavaScript
 navigation. JavaScript and Pylance syntax checks passed.
 
+## Owner Activities best 20-minute power column
+
+Activities now shows Best 20m Pwr immediately after Activity avg Pwr. It reuses
+the current persisted Performance results already read for the page-wide
+freshness banner, including the same eligibility, rounding and stale-result
+checks; it does not recalculate or load power streams. Ineligible, missing and
+stale results display a dash.
+
+The 52 focused Activities and Performance tests passed, including eligible,
+zero-watt, short, missing-power, stale and API eligibility cases, and existing
+filter, sort and pagination tests. Synthetic Chromium checks confirmed desktop
+column alignment, API values, unavailable values, narrow-screen labels,
+filtering and activity navigation. Pylance syntax and signature checks passed.
+
 ## Gates and limitations
 
 HARD Analyst technical review and subsequent Owner running-Dev acceptance

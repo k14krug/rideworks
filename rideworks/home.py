@@ -1,5 +1,5 @@
 """Home presentation using the existing RideWorks shell and evidence boundary."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from calendar import month_abbr, monthrange
 from decimal import Decimal
 from html import escape
@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from .dashboard import dashboard
 from .goals import query_zone
-from .performance_view import PERFORMANCE_ZONE, months_before
+from .performance_view import PERFORMANCE_ZONE, months_before, power_domain
 from .web import browser_time, detail_rows, duration, local_time, shell
 
 
@@ -216,29 +216,35 @@ def annual_mileage_chart(series, today, *, full_year=False, color_years=None):
     return f'''<svg class="home-chart home-annual-chart" id="home-annual-chart" viewBox="0 0 {width} 300" role="group" aria-labelledby="annual-chart-title annual-chart-desc" data-y-min="{minimum}" data-y-max="{maximum}"><title id="annual-chart-title">Recorded cumulative cycling mileage by year</title><desc id="annual-chart-desc">Calendar months align across years. Lines connect recorded cumulative distances; history may be incomplete. Prior years end at the last known distance.{coverage} {axis_note} Endpoints provide dates and values. Goal pace is arithmetic, not a training recommendation.</desc>{''.join(axes)}{''.join(paths)}</svg><output id="annual-tooltip" class="home-mileage-tooltip" role="status" hidden></output>{legend_html}'''
 
 
-def trend_axes(start, end, low, high, months, step, *, years=False):
+def home_trend_window(today, zone):
+    start = months_before(today, 6)
+    midnight = lambda day: datetime.combine(day, time.min, tzinfo=zone).timestamp()
+    return start, midnight(start), midnight(start + timedelta(days=1)), midnight(today + timedelta(days=1))
+
+
+def trend_axes(end, zone, low, high, *, whole=False):
     """Shared Home SVG frame; calendar ticks do not resample source values."""
-    span = (end-start).total_seconds() if isinstance(start, datetime) else (end-start).days
+    _, first, _, last = home_trend_window(end, zone)
     parts = [f'<line class="chart-grid" x1="80" x2="570" y1="{y}" y2="{y}"/>' for y in (36,156)]
     for value, py in ((high,40),(low,160)):
-        label = f'{value:.0f}' if years else f'{value:.1f}'
+        label = f'{value:.0f}' if whole else f'{value:.1f}'
         parts.append(f'<text x="72" y="{py}" text-anchor="end">{label}</text>')
-    for offset in range(months, -1, -step):
+    for offset in range(6, -1, -1):
         tick = months_before(end,offset)
-        delta = (tick-start).total_seconds() if isinstance(start, datetime) else (tick-start).days
-        px = 80+490*delta/(span or 1)
-        anchor = 'start' if offset == months else 'end' if offset == 0 else 'middle'
-        label = tick.strftime('%b %Y' if years else '%b')
-        label_class = 'home-axis-year' if years else 'home-axis-month'
-        if offset not in (0,months): label_class += ' home-axis-intermediate'
+        stamp = datetime.combine(tick, time.min, tzinfo=zone).timestamp()
+        px = 80+490*(stamp-first)/(last-first)
+        anchor = 'start' if offset == 6 else 'end' if offset == 0 else 'middle'
+        label = tick.strftime('%b')
+        label_class = 'home-axis-month'
+        if offset not in (0,6): label_class += ' home-axis-intermediate'
         parts.append(f'<line class="chart-grid" x1="{px:.3f}" x2="{px:.3f}" y1="36" y2="156"/><text class="{label_class}" x="{px:.3f}" y="186" text-anchor="{anchor}">{label}</text>')
     return ''.join(parts)
 
 
-def fitness_chart(data):
+def fitness_chart(data, zone: tzinfo = timezone.utc):
     """Present accepted daily Fitness, using the full page's calendar cutoff."""
     end = date.fromisoformat(data['today'])
-    start = months_before(end,6)
+    start, first, _, last = home_trend_window(end, zone)
     days = [d for d in data['days'] if start.isoformat() < d['day'] <= end.isoformat()]
     known = [d for d in days if d['fitness'] is not None and isfinite(d['fitness'])]
     if not known:
@@ -246,7 +252,7 @@ def fitness_chart(data):
     values = [d['fitness'] for d in known]
     padding = max((max(values)-min(values))*.1,.5)
     low, high = max(0,min(values)-padding), max(values)+padding
-    span = (end-start).days
+    x = lambda day: 80+490*(datetime.combine(day,time.min,tzinfo=zone).timestamp()-first)/(last-first)
     parts, path, previous = [], '', None
     for day in days:
         stamp = date.fromisoformat(day['day'])
@@ -258,7 +264,7 @@ def fitness_chart(data):
         if previous is not None and stamp-previous != timedelta(days=1):
             parts.append(f'<path class="home-power-line" d="{path}"/>')
             path = ''
-        px = 80+490*(stamp-start).days/span
+        px = x(stamp)
         py = 156-120*(value-low)/(high-low)
         path += f'{"L" if path else "M"}{px:.3f},{py:.3f} '
         # A dot also makes isolated source days visible without bridging gaps.
@@ -266,7 +272,7 @@ def fitness_chart(data):
         previous = stamp
     if path: parts.append(f'<path class="home-power-line" d="{path}"/>')
     latest = known[-1]
-    px = 80+490*(date.fromisoformat(latest['day'])-start).days/span
+    px = x(date.fromisoformat(latest['day']))
     py = 156-120*(latest['fitness']-low)/(high-low)
     label = f'{latest["fitness"]:.1f}'
     # Short histories can end at the left edge. Keep their label in the frame.
@@ -276,25 +282,47 @@ def fitness_chart(data):
     provisional = ' Early history is provisional.' if any(d.get('early_history_provisional') for d in days) else ''
     return f'''<svg class="home-chart home-trend-chart" id="home-fitness-chart" viewBox="0 0 600 200" role="img" aria-labelledby="fitness-chart-title fitness-chart-desc" data-range-start="{start}" data-range-end="{end}" data-y-min="{low}" data-y-max="{high}">
 <title id="fitness-chart-title">Fitness (42-day) over the last six months</title><desc id="fitness-chart-desc">Latest available Fitness: {label} on {latest['day']}. Model of selected daily cycling stress, not measured physiology or readiness. Unscored rides can understate load; dates without records are not confirmed rest.{provisional}</desc>
-{trend_axes(start,end,low,high,6,1)}{''.join(parts)}</svg>{note}'''
+{trend_axes(end,zone,low,high)}{''.join(parts)}</svg>{note}'''
 
 
 def power_chart(performance, zone):
     peak, points = performance['peak'], performance['points']
-    if not peak['segments']:
+    today = datetime.fromisoformat(performance['range_end']).astimezone(zone).date()
+    start, first, visible_start, last = home_trend_window(today, zone)
+
+    def coordinate(vertex):
+        point = points[vertex['index']]
+        if point['absolute_time']:
+            return vertex['coordinate']/1000
+        return datetime.combine(date.fromisoformat(point['date_day']), time(12), tzinfo=zone).timestamp()
+
+    segments, values = [], []
+    for segment in peak['segments']:
+        positioned = [(vertex, coordinate(vertex), points[vertex['index']]['average_watts']) for vertex in segment]
+        visible = [watts for _, stamp, watts in positioned if visible_start <= stamp < last]
+        for (_, a, a_watts), (_, b, b_watts) in zip(positioned, positioned[1:]):
+            if a != b:
+                for boundary in (visible_start, last):
+                    if min(a,b) < boundary < max(a,b):
+                        visible.append(a_watts + (b_watts-a_watts)*(boundary-a)/(b-a))
+        if visible:
+            segments.append(positioned)
+            values.extend(visible)
+    if not values:
         return '<p class="empty">No eligible 20-minute results in this range.</p>'
-    start = datetime.fromtimestamp(peak['minimum']/1000, timezone.utc)
-    end = datetime.fromtimestamp(peak['maximum']/1000, timezone.utc)
-    low, high = peak['domain']['low'], peak['domain']['high']
-    x = lambda coordinate: 80+490*(coordinate-peak['minimum'])/max(1,peak['maximum']-peak['minimum'])
+    domain = power_domain(values)
+    low, high = domain['low'], domain['high']
+    x = lambda stamp: 80+490*(stamp-first)/(last-first)
     y = lambda watts: 156-120*(watts-low)/(high-low)
     paths, markers = [], []
-    for segment in peak['segments']:
+    for segment in segments:
         path = ''
-        for vertex in segment:
+        for vertex, stamp, watts in segment:
             point = points[vertex['index']]
-            px, py = x(vertex['coordinate']), y(point['average_watts'])
+            px, py = x(stamp), y(watts)
             path += f'{"L" if path else "M"}{px:.3f},{py:.3f} '
+            if not visible_start <= stamp < last:
+                continue
             if point['absolute_time']:
                 local_date = datetime.fromisoformat(point['start_time']).astimezone(PERFORMANCE_ZONE)
                 label_date = local_date.strftime('%b %d, %Y %H:%M %Z')
@@ -304,9 +332,10 @@ def power_chart(performance, zone):
             label = f'{label_date} · {point["title"]} · {point["rounded_watts"]} W'
             hover = f'{point["rounded_watts"]} W · {local_date.strftime("%m/%d/%y")}'
             markers.append(f'''<a href="/activities/{escape(point['activity_id'], quote=True)}" class="home-power-vertex" data-point-index="{vertex['index']}" data-coordinate="{vertex['coordinate']}" data-power-value="{hover}" data-watts="{point['rounded_watts']}" aria-label="{escape(label, quote=True)}"><circle class="home-power-point" cx="{px:.3f}" cy="{py:.3f}" r="4"/></a>''')
-        paths.append(f'<path class="home-power-line" d="{path}"/>')
-    return f'''<svg class="home-chart home-trend-chart" id="home-power-chart" viewBox="0 0 600 200" role="group" aria-labelledby="power-chart-title power-chart-desc" data-range-start="{performance['range_start']}" data-range-end="{performance['range_end']}" data-y-min="{low}" data-y-max="{high}"><title id="power-chart-title">20-minute Peak trend over the past year</title><desc id="power-chart-desc">Monthly bests and intermediate peaks; missing months break the line.</desc>
-{trend_axes(start.astimezone(PERFORMANCE_ZONE),end.astimezone(PERFORMANCE_ZONE),low,high,12,4,years=True)}{''.join(paths)}{''.join(markers)}</svg>
+        paths.append(f'<path class="home-power-line" clip-path="url(#home-power-clip)" d="{path}"/>')
+    return f'''<svg class="home-chart home-trend-chart" id="home-power-chart" viewBox="0 0 600 200" role="group" aria-labelledby="power-chart-title power-chart-desc" data-range-start="{start}" data-range-end="{today}" data-y-min="{low}" data-y-max="{high}"><title id="power-chart-title">20-minute Peak trend over the last six months</title><desc id="power-chart-desc">Monthly bests and intermediate peaks; missing months break the line.</desc>
+<defs><clipPath id="home-power-clip"><rect x="{x(visible_start):.3f}" y="36" width="{570-x(visible_start):.3f}" height="120"/></clipPath></defs>
+{trend_axes(today,zone,low,high,whole=True)}{''.join(paths)}{''.join(markers)}</svg>
 <output id="home-power-tooltip" class="home-mileage-tooltip" role="tooltip" hidden></output>'''
 
 
@@ -408,7 +437,7 @@ def _home_page(store, query='', *, cache_writes, strava_settings):
     compact['recent'] = [{k:r[k] for k in ('activity_id','title','activity_type','start_time','absolute_time','date_text','distance','duration','distance_source','duration_source','average_power','average_power_source')} for r in data['recent']]
     return shell('Home',f'''<div class="home-redesign"><header class="home-heading"><div><h1>Home</h1><p>{data['year']} cycling mileage · Virtual Ride + outdoor Ride</p></div>{sync}</header>
 <div class="home-lead">{overview}{advisor}</div>
-<div class="home-layout"><section class="panel home-recent"><div class="home-panel-heading"><h2>Recent Activities</h2><a href="/activities">View all Activities</a></div>{recent}</section><div class="home-companions">{training}<section class="panel home-performance home-trend"><div class="home-panel-heading"><h2>20-Minute Power</h2><a href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Power History</a></div><p class="home-trend-subtitle">Peak trend · Last 12 months</p>{power_chart(performance,zone)}</section></div></div>
+<div class="home-layout"><section class="panel home-recent"><div class="home-panel-heading"><h2>Recent Activities</h2><a href="/activities">View all Activities</a></div>{recent}</section><div class="home-companions">{training}<section class="panel home-performance home-trend"><div class="home-panel-heading"><h2>20-Minute Power</h2><a href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Power History</a></div><p class="home-trend-subtitle">Peak trend · Last 6 months</p>{power_chart(performance,zone)}</section></div></div>
 <div class="home-progress-layout"><section class="panel home-mileage"><div class="home-panel-heading"><h2>Mileage Progress</h2><span>Last 12 weeks · miles</span></div>{weekly_chart(data['weekly_goal'])}<p class="home-mileage-legend"><span class="legend-actual">Bars = actual miles</span><span class="legend-needed">Line = needed average/week</span></p><p>Outlined current week is partial · actual Monday-through-today mileage.</p></section><section class="panel home-goal-progress"><div class="home-panel-heading"><h2>Mileage by Year</h2><a href="/mileage?{urlencode({'tz':zone.key})}">View Mileage</a></div>{annual_chart}<div class="home-annual-goal">{progress}</div></section></div>
 <section class="panel home-supporting" aria-labelledby="home-supporting-title"><h2 id="home-supporting-title">Context &amp; supporting details</h2>{insight_panel}<details class="home-weekly-details"><summary>Weekly distances</summary><p>Monday–Sunday weeks; outlined current bar is actual Monday-through-today mileage. Needed pace uses remaining mileage and calendar days after each Sunday; current pace uses today. Required points apply to the goal year.</p><div class="home-evidence-table"><table><thead><tr><th>Week of</th><th>Actual mi</th><th>Needed mi/week</th><th>File</th><th>API</th><th>Missing</th></tr></thead><tbody>{week_rows}</tbody></table></div></details>
 <details class="home-diagnostics"><summary>Mileage evidence &amp; calendar boundaries</summary>{detail_rows(details)}<p>File-backed understood distance precedes current API summary distance. Unspecified CSV units are excluded. Known zero distance counts. Supported dates with unknown timezone use their source date; missing dates are excluded from period totals. Future Activities are excluded from totals. Weekly periods are local calendar buckets; YTD includes evidence through the as-of instant. Mileage is recalculated from retained source summaries. Needed weekly average is remaining goal mileage divided by remaining calendar days after today, times seven; it is arithmetic goal progress, not a training recommendation. Recent Avg Pwr prefers file session or a single TCX lap summary, then current API summary; CSV watts and raw streams are not used.</p></details></section>

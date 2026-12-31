@@ -64,7 +64,8 @@ class FitnessChartTests(TestCase):
         last=endpoint(chart)
         self.assertEqual(last.get('data-value'),'36.125')
         self.assertEqual(last.find('text').text,'36.1')
-        self.assertEqual(float(last.find('circle').get('cx')),570)
+        self.assertGreater(float(last.find('circle').get('cx')),565)
+        self.assertLess(float(last.find('circle').get('cx')),570)
 
     def test_month_end_leap_year_cutoff(self):
         chart=svg(fitness_chart(fitness([('2024-02-29',888),('2024-03-01',3)],'2024-08-31')))
@@ -120,7 +121,7 @@ class FitnessChartTests(TestCase):
 
 
 class PerformanceChartTests(TestCase):
-    def test_peak_chart_preserves_current_and_latest_distinction_and_twelve_month_range(self):
+    def test_peak_chart_preserves_current_and_latest_distinction_and_six_month_range(self):
         points=[point('old','2025-10-01T12:00:00+00:00',222),
                 point('best','2026-10-11T00:30:00+00:00',208.4),
                 point('latest','2026-10-27T12:00:00+00:00',137.2)]
@@ -128,8 +129,8 @@ class PerformanceChartTests(TestCase):
         chart=svg(power_chart(data,ZoneInfo('America/Los_Angeles')))
         self.assertEqual(data['current']['activity_id'],'best')
         self.assertEqual(data['latest']['activity_id'],'latest')
-        self.assertEqual(chart.get('data-range-start'),'2025-10-28T18:00:00+00:00')
-        self.assertEqual(chart.get('data-range-end'),'2026-10-28T18:00:00+00:00')
+        self.assertEqual(chart.get('data-range-start'),'2026-04-28')
+        self.assertEqual(chart.get('data-range-end'),'2026-10-28')
         vertices=chart.findall("a[@class='home-power-vertex']")
         self.assertEqual([v.get('data-watts') for v in vertices],['208'])
         self.assertEqual(vertices[0].get('data-power-value'),'208 W · 10/10/26')
@@ -152,7 +153,7 @@ class PerformanceChartTests(TestCase):
         self.assertNotIn('2026-10-28T12:00:00',html)
 
     def test_missing_months_break_peak_curve(self):
-        data=performance([point('a','2026-01-01T12:00:00+00:00',210),
+        data=performance([point('a','2026-05-01T12:00:00+00:00',210),
                           point('b','2026-10-27T12:00:00+00:00',180)],
                          datetime(2026,10,28,18,tzinfo=timezone.utc))
         chart=svg(power_chart(data,ZoneInfo('UTC')))
@@ -163,7 +164,7 @@ class PerformanceChartTests(TestCase):
         as_of=datetime(2024,2,29,18,tzinfo=timezone.utc)
         data=performance([point('a','2024-02-28T12:00:00+00:00',0)],as_of)
         chart=svg(power_chart(data,ZoneInfo('UTC')))
-        self.assertEqual(chart.get('data-range-start'),'2023-02-28T18:00:00+00:00')
+        self.assertEqual(chart.get('data-range-start'),'2023-08-29')
         self.assertEqual(chart.find("a[@class='home-power-vertex']").get('data-watts'),'0')
         self.assertNotIn('<svg',power_chart(performance([],as_of),ZoneInfo('UTC')))
 
@@ -183,6 +184,7 @@ class PerformanceChartTests(TestCase):
         self.assertIn('data-power-value="208 W · 10/10/26"',html)
         self.assertIn('href="/activities/a"',html)
         self.assertIn('<h2>20-Minute Power</h2>',html)
+        self.assertIn('Peak trend · Last 6 months',html)
         self.assertIn('href="/performance?view=peak&amp;range=1yr&amp;rides=0">View Power History',html)
         self.assertIn('href="/training-state">View Training State',html)
         self.assertLess(html.index('class="panel home-training'),html.index('class="panel home-performance'))
@@ -207,3 +209,57 @@ class PerformanceChartTests(TestCase):
         self.assertEqual(home['peak'],payload['peak_ranges']['1yr'])
         self.assertEqual([points[v['index']]['activity_id'] for segment in home['peak']['segments'] for v in segment],
                          ['jan','intermediate','feb'])
+
+    def test_home_cards_share_local_calendar_window_and_month_ticks(self):
+        for today, instant, zone in [
+                ('2026-12-31', datetime(2027,1,1,2,tzinfo=timezone.utc), ZoneInfo('America/Los_Angeles')),
+                ('2024-08-31', datetime(2024,8,31,18,tzinfo=timezone.utc), ZoneInfo('UTC'))]:
+            with self.subTest(today=today):
+                fit = svg(fitness_chart(fitness([(today, 30)], today), zone))
+                effort = point('visible', instant.isoformat(), 200)
+                power = svg(power_chart(performance([effort],instant),zone))
+                self.assertEqual((fit.get('data-range-start'),fit.get('data-range-end')),
+                                 (power.get('data-range-start'),power.get('data-range-end')))
+                labels = lambda chart: [(n.text,n.get('x')) for n in chart.findall('text')
+                                        if n.get('class','').startswith('home-axis-month')]
+                self.assertEqual(labels(fit), labels(power))
+                self.assertEqual(len(labels(fit)), 7)
+                self.assertEqual(power.get('data-range-end'),today)
+
+    def test_power_clips_existing_line_at_window_without_inventing_a_vertex(self):
+        zone = ZoneInfo('UTC')
+        as_of = datetime(2026,12,31,18,tzinfo=timezone.utc)
+        points = [point('outside','2026-06-20T12:00:00+00:00',300),
+                  point('inside','2026-07-20T12:00:00+00:00',200)]
+        data = performance(points,as_of)
+        self.assertEqual([[points[v['index']]['activity_id'] for v in s]
+                          for s in data['peak']['segments']], [['outside','inside']])
+        html = power_chart(data,zone)
+        chart = svg(html)
+        self.assertEqual([v.get('href') for v in chart.findall("a[@class='home-power-vertex']")],
+                         ['/activities/inside'])
+        self.assertNotIn('/activities/outside',html)
+        self.assertEqual(len(chart.findall("path[@class='home-power-line']")),1)
+        self.assertGreater(float(chart.find("defs/clipPath/rect").get('x')),80)
+        self.assertGreater(float(chart.get('data-y-max')),260)
+        self.assertLess(float(chart.get('data-y-max')),300)
+
+    def test_power_boundaries_follow_home_timezone_and_exclude_future_rides(self):
+        zone = ZoneInfo('America/Los_Angeles')
+        as_of = datetime(2027,1,1,2,tzinfo=timezone.utc)
+        points = [point('cutoff','2026-07-01T06:59:00+00:00',300),
+                  point('first','2026-07-01T07:00:00+00:00',200),
+                  point('today','2027-01-01T01:59:00+00:00',210),
+                  point('future','2027-01-01T02:01:00+00:00',500)]
+        chart = svg(power_chart(performance(points,as_of),zone))
+        self.assertEqual((chart.get('data-range-start'),chart.get('data-range-end')),
+                         ('2026-06-30','2026-12-31'))
+        self.assertEqual([v.get('href') for v in chart.findall("a[@class='home-power-vertex']")],
+                         ['/activities/first','/activities/today'])
+        self.assertEqual(len(chart.findall("path[@class='home-power-line']")),2)
+
+    def test_power_with_only_old_peaks_is_empty(self):
+        points = [point('old','2026-01-01T12:00:00+00:00',250)]
+        html = power_chart(performance(points,datetime(2026,12,31,18,tzinfo=timezone.utc)),ZoneInfo('UTC'))
+        self.assertIn('No eligible 20-minute results in this range.',html)
+        self.assertNotIn('<svg',html)
